@@ -6,10 +6,12 @@ import { useTranslations } from "next-intl";
 import { AppShell } from "@/components/app-shell";
 import { Link, useRouter } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/api";
+import { Toggle } from "@/components/toggle";
 import { FriendsOverview, FriendUser, GroupDetail, GroupListItem } from "@/lib/types";
 
 export default function GroupsPage() {
   const t = useTranslations("groups");
+  const tSettings = useTranslations("groupSettings");
   const router = useRouter();
 
   const [groups, setGroups] = useState<GroupListItem[]>([]);
@@ -25,6 +27,8 @@ export default function GroupsPage() {
   const [emailInput, setEmailInput] = useState("");
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [onlyAdminInvite, setOnlyAdminInvite] = useState(false);
+  const [onlyAdminEdit, setOnlyAdminEdit] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -70,6 +74,8 @@ export default function GroupsPage() {
           currency,
           friend_ids: selectedFriends,
           invite_emails: inviteEmails,
+          only_admin_can_invite: onlyAdminInvite,
+          only_admin_can_edit_expenses: onlyAdminEdit,
         }),
       });
       router.push(`/groups/${created.id}`);
@@ -257,6 +263,27 @@ export default function GroupsPage() {
             )}
           </div>
 
+          <div className="space-y-3 border-t border-[var(--border-default)] pt-4">
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
+              {tSettings("permissionsSection")}
+            </p>
+            {(
+              [
+                [onlyAdminInvite, setOnlyAdminInvite, tSettings("onlyAdminInvite"), tSettings("onlyAdminInviteDesc")],
+                [onlyAdminEdit, setOnlyAdminEdit, tSettings("onlyAdminEdit"), tSettings("onlyAdminEditDesc")],
+              ] as const
+            ).map(([checked, setChecked, label, desc]) => (
+              <div key={label} className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-medium text-[var(--text-primary)]">{label}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{desc}</p>
+                </div>
+                <Toggle checked={checked} onChange={setChecked} label={label} />
+              </div>
+            ))}
+            <p className="text-[11px] text-[var(--text-muted)]">{t("permissionsLaterHint")}</p>
+          </div>
+
           <div className="flex justify-end gap-2 border-t border-[var(--border-default)] pt-4">
             <button
               type="button"
@@ -326,6 +353,11 @@ export default function GroupsPage() {
                     {t("membersCount", { count: g.member_count })}
                   </span>
                 </span>
+                {g.pending_requests_count > 0 && (
+                  <span className="font-mono-num rounded bg-[var(--accent-primary)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-primary-fg)]">
+                    {t("pendingRequestsBadge", { count: g.pending_requests_count })}
+                  </span>
+                )}
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]" />
               </div>
             </Link>

@@ -1,7 +1,6 @@
 import uuid
-from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,6 +12,7 @@ from app.models.models import (
     ExpenseShare,
     Group,
     GroupMember,
+    RequestType,
     Settlement,
     User,
 )
@@ -27,11 +27,9 @@ from app.schemas.expenses import (
     UserBalanceItem,
 )
 from app.schemas.friends import FriendUser
-from app.services.split_engine import (
-    ShareSpec,
-    calculate_expense_shares,
-    simplify_debts,
-)
+from app.services import group_actions as actions
+from app.services.group_requests import create_request, needs_approval
+from app.services.split_engine import simplify_debts
 
 router = APIRouter(prefix="/groups/{group_id}", tags=["Expenses & Balances"])
 
@@ -57,12 +55,23 @@ def _serialize_expense(exp: Expense) -> ExpenseResponse:
     )
 
 
-def _get_group_member_ids(db: Session, group_id: uuid.UUID) -> set[uuid.UUID]:
-    return set(
-        db.scalars(
-            select(GroupMember.user_id).where(GroupMember.group_id == group_id)
-        ).all()
+def _load_expense(db: Session, expense_id: uuid.UUID) -> ExpenseResponse:
+    loaded = db.scalar(
+        select(Expense)
+        .options(
+            joinedload(Expense.paid_by),
+            joinedload(Expense.shares).joinedload(ExpenseShare.user),
+        )
+        .where(Expense.id == expense_id)
     )
+    return _serialize_expense(loaded)
+
+
+def _group_and_membership(
+    db: Session, group_id: uuid.UUID, user_id: uuid.UUID
+) -> tuple[Group, GroupMember]:
+    membership = _require_group_membership(db, group_id, user_id)
+    return db.get(Group, group_id), membership
 
 
 @router.get("/expenses", response_model=list[ExpenseResponse])
@@ -86,174 +95,76 @@ def list_group_expenses(
     return [_serialize_expense(e) for e in expenses]
 
 
-@router.post("/expenses", response_model=ExpenseResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/expenses",
+    response_model=ExpenseResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={202: {"description": "Wysłano prośbę do akceptacji admina"}},
+)
 def create_expense(
     group_id: uuid.UUID,
     payload: ExpenseCreateRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
-    member_ids = _get_group_member_ids(db, group_id)
-
-    if payload.paid_by_id not in member_ids:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Payer must be a member of this group",
+    group, membership = _group_and_membership(db, group_id, current_user.id)
+    if needs_approval(group, membership, RequestType.EXPENSE_CREATE):
+        actions.validate_expense(db, group_id, payload)
+        return create_request(
+            db, background_tasks, group, current_user, RequestType.EXPENSE_CREATE,
+            payload=payload.model_dump(mode="json"),
         )
 
-    for s in payload.shares:
-        if s.user_id not in member_ids:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="All participants must be members of this group",
-            )
-
-    try:
-        calculated = calculate_expense_shares(
-            total_amount=payload.amount,
-            split_type=payload.split_type,
-            specs=[
-                ShareSpec(
-                    user_id=s.user_id,
-                    weight=s.weight,
-                    exact_amount=s.exact_amount,
-                    percentage=s.percentage,
-                )
-                for s in payload.shares
-            ],
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-    expense = Expense(
-        group_id=group_id,
-        title=payload.title.strip(),
-        amount=payload.amount,
-        split_type=payload.split_type,
-        paid_by_id=payload.paid_by_id,
-        expense_date=payload.expense_date or datetime.now(timezone.utc),
-    )
-    db.add(expense)
-    db.flush()
-
-    for item in calculated:
-        db.add(
-            ExpenseShare(
-                expense_id=expense.id,
-                user_id=item.user_id,
-                weight=item.weight,
-                owed_amount=item.owed_amount,
-            )
-        )
-
+    expense_id = actions.apply_expense_create(db, group_id, payload)
     db.commit()
-
-    loaded = db.scalar(
-        select(Expense)
-        .options(
-            joinedload(Expense.paid_by),
-            joinedload(Expense.shares).joinedload(ExpenseShare.user),
-        )
-        .where(Expense.id == expense.id)
-    )
-    return _serialize_expense(loaded)
+    return _load_expense(db, expense_id)
 
 
-@router.put("/expenses/{expense_id}", response_model=ExpenseResponse)
+@router.put(
+    "/expenses/{expense_id}",
+    response_model=ExpenseResponse,
+    responses={202: {"description": "Wysłano prośbę do akceptacji admina"}},
+)
 def update_expense(
     group_id: uuid.UUID,
     expense_id: uuid.UUID,
     payload: ExpenseCreateRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
-    expense = db.scalar(
-        select(Expense).where(Expense.id == expense_id, Expense.group_id == group_id)
-    )
-    if not expense:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
-
-    member_ids = _get_group_member_ids(db, group_id)
-    if payload.paid_by_id not in member_ids:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Payer must be a member of this group",
-        )
-    for s in payload.shares:
-        if s.user_id not in member_ids:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="All participants must be members of this group",
-            )
-
-    try:
-        calculated = calculate_expense_shares(
-            total_amount=payload.amount,
-            split_type=payload.split_type,
-            specs=[
-                ShareSpec(
-                    user_id=s.user_id,
-                    weight=s.weight,
-                    exact_amount=s.exact_amount,
-                    percentage=s.percentage,
-                )
-                for s in payload.shares
-            ],
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-    expense.title = payload.title.strip()
-    expense.amount = payload.amount
-    expense.split_type = payload.split_type
-    expense.paid_by_id = payload.paid_by_id
-    if payload.expense_date is not None:
-        expense.expense_date = payload.expense_date
-
-    # Usuwamy stare udziały i flushujemy przed wstawieniem nowych (unikalność pary expense_id + user_id)
-    expense.shares.clear()
-    db.flush()
-
-    for item in calculated:
-        db.add(
-            ExpenseShare(
-                expense_id=expense.id,
-                user_id=item.user_id,
-                weight=item.weight,
-                owed_amount=item.owed_amount,
-            )
+    group, membership = _group_and_membership(db, group_id, current_user.id)
+    if needs_approval(group, membership, RequestType.EXPENSE_UPDATE):
+        existing = actions.get_expense(db, group_id, expense_id)
+        actions.validate_expense(db, group_id, payload, existing=existing)
+        return create_request(
+            db, background_tasks, group, current_user, RequestType.EXPENSE_UPDATE,
+            target_id=expense_id, payload=payload.model_dump(mode="json"),
         )
 
+    actions.apply_expense_update(db, group_id, expense_id, payload)
     db.commit()
-
-    loaded = db.scalar(
-        select(Expense)
-        .options(
-            joinedload(Expense.paid_by),
-            joinedload(Expense.shares).joinedload(ExpenseShare.user),
-        )
-        .where(Expense.id == expense.id)
-    )
-    return _serialize_expense(loaded)
+    return _load_expense(db, expense_id)
 
 
 @router.delete("/expenses/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_expense(
     group_id: uuid.UUID,
     expense_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
-    expense = db.scalar(
-        select(Expense).where(Expense.id == expense_id, Expense.group_id == group_id)
-    )
-    if not expense:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
+    group, membership = _group_and_membership(db, group_id, current_user.id)
+    if needs_approval(group, membership, RequestType.EXPENSE_DELETE):
+        actions.get_expense(db, group_id, expense_id)
+        return create_request(
+            db, background_tasks, group, current_user, RequestType.EXPENSE_DELETE,
+            target_id=expense_id,
+        )
 
-    db.delete(expense)
+    actions.apply_expense_delete(db, group_id, expense_id)
     db.commit()
 
 
@@ -359,41 +270,34 @@ def get_group_balances(
     )
 
 
-@router.post("/settlements", response_model=SettlementResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/settlements",
+    response_model=SettlementResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={202: {"description": "Wysłano prośbę do akceptacji admina"}},
+)
 def record_settlement(
     group_id: uuid.UUID,
     payload: SettlementCreateRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
-
-    if payload.from_user_id == payload.to_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot record a settlement with yourself",
+    group, membership = _group_and_membership(db, group_id, current_user.id)
+    if needs_approval(group, membership, RequestType.SETTLEMENT_CREATE):
+        actions.validate_settlement(db, group_id, payload)
+        return create_request(
+            db, background_tasks, group, current_user, RequestType.SETTLEMENT_CREATE,
+            payload=payload.model_dump(mode="json"),
         )
 
-    member_ids = _get_group_member_ids(db, group_id)
-    if payload.from_user_id not in member_ids or payload.to_user_id not in member_ids:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Both users must be group members",
-        )
-
-    settlement = Settlement(
-        group_id=group_id,
-        from_user_id=payload.from_user_id,
-        to_user_id=payload.to_user_id,
-        amount=payload.amount,
-    )
-    db.add(settlement)
+    settlement_id = actions.apply_settlement_create(db, group_id, payload)
     db.commit()
 
     loaded = db.scalar(
         select(Settlement)
         .options(joinedload(Settlement.from_user), joinedload(Settlement.to_user))
-        .where(Settlement.id == settlement.id)
+        .where(Settlement.id == settlement_id)
     )
     return SettlementResponse(
         id=loaded.id,
@@ -408,19 +312,17 @@ def record_settlement(
 def delete_settlement(
     group_id: uuid.UUID,
     settlement_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
-    settlement = db.scalar(
-        select(Settlement).where(
-            Settlement.id == settlement_id, Settlement.group_id == group_id
-        )
-    )
-    if not settlement:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Settlement not found"
+    group, membership = _group_and_membership(db, group_id, current_user.id)
+    if needs_approval(group, membership, RequestType.SETTLEMENT_DELETE):
+        actions.get_settlement(db, group_id, settlement_id)
+        return create_request(
+            db, background_tasks, group, current_user, RequestType.SETTLEMENT_DELETE,
+            target_id=settlement_id,
         )
 
-    db.delete(settlement)
+    actions.apply_settlement_delete(db, group_id, settlement_id)
     db.commit()

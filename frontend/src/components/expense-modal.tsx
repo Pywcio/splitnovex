@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { Check, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ApiError, apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, isPendingApproval } from "@/lib/api";
+import type { RequestNotice } from "@/components/request-notice";
 import {
   formatMoney,
   parseNonNegativeGrosze,
@@ -21,6 +22,8 @@ interface ExpenseModalProps {
   openPeopleImmediately?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  /** Wywoływane, gdy zmiana trafiła do akceptacji admina (202) albo prośba już istnieje */
+  onNotice?: (notice: RequestNotice) => void;
 }
 
 export function ExpenseModal({
@@ -32,6 +35,7 @@ export function ExpenseModal({
   openPeopleImmediately = false,
   onClose,
   onSaved,
+  onNotice,
 }: ExpenseModalProps) {
   const t = useTranslations("expenses");
   const isEditing = Boolean(initialExpense);
@@ -217,7 +221,7 @@ export function ExpenseModal({
         ? `/groups/${groupId}/expenses/${initialExpense!.id}`
         : `/groups/${groupId}/expenses`;
 
-      await apiFetch(endpoint, {
+      const res = await apiFetch<unknown>(endpoint, {
         method: isEditing ? "PUT" : "POST",
         body: JSON.stringify({
           title,
@@ -228,9 +232,13 @@ export function ExpenseModal({
         }),
       });
       await onSaved();
+      if (isPendingApproval(res)) onNotice?.("pending");
       onClose();
     } catch (err) {
-      if (err instanceof ApiError) setError(err.message);
+      if (err instanceof ApiError && err.code === "REQUEST_EXISTS") {
+        onNotice?.("exists");
+        onClose();
+      } else if (err instanceof ApiError) setError(err.message);
     } finally {
       setSubmitting(false);
     }

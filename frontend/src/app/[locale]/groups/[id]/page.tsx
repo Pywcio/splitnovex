@@ -8,8 +8,10 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Inbox,
   Mail,
   Plus,
+  Settings,
   SlidersHorizontal,
   Trash2,
   UserPlus,
@@ -18,9 +20,12 @@ import { useTranslations } from "next-intl";
 import { AppShell } from "@/components/app-shell";
 import { BalancesPanel } from "@/components/balances-panel";
 import { ExpenseModal } from "@/components/expense-modal";
+import { GroupRequestsPanel } from "@/components/group-requests-panel";
+import { GroupSettingsPanel } from "@/components/group-settings-panel";
+import { RequestNotice, RequestNoticeBanner } from "@/components/request-notice";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
-import { ApiError, apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, isPendingApproval } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import {
   ExpenseItem,
@@ -28,6 +33,7 @@ import {
   FriendUser,
   GroupBalances,
   GroupDetail,
+  GroupMember,
   SplitType,
 } from "@/lib/types";
 
@@ -44,7 +50,17 @@ export default function GroupDetailPage() {
   const [balances, setBalances] = useState<GroupBalances | null>(null);
   const [friends, setFriends] = useState<FriendUser[]>([]);
 
-  const [activeTab, setActiveTab] = useState<"expenses" | "balances">("expenses");
+  const [activeTab, setActiveTab] = useState<
+    "expenses" | "balances" | "requests" | "settings"
+  >("expenses");
+  const [notice, setNotice] = useState<RequestNotice | null>(null);
+
+  // Link z maila do admina prowadzi na ?tab=requests
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "requests") {
+      setActiveTab("requests");
+    }
+  }, []);
   const [expandedExpenseId, setExpandedExpenseId] = useState<string | null>(null);
 
   // Modal wydatku
@@ -81,27 +97,40 @@ export default function GroupDetailPage() {
   async function handleAddFriend(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedFriendId) return;
-    await apiFetch(`/groups/${groupId}/members`, {
-      method: "POST",
-      body: JSON.stringify({ user_id: selectedFriendId }),
-    });
-    setSelectedFriendId("");
-    await loadData();
+    setInviteMsg(null);
+    try {
+      const res = await apiFetch<unknown>(`/groups/${groupId}/members`, {
+        method: "POST",
+        body: JSON.stringify({ user_id: selectedFriendId }),
+      });
+      setSelectedFriendId("");
+      if (isPendingApproval(res)) setInviteMsg({ type: "ok", text: t("requestSentToAdmin") });
+      await loadData();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "REQUEST_EXISTS") {
+        setInviteMsg({ type: "err", text: t("requestAlreadyPending") });
+      } else throw err;
+    }
   }
 
   async function handleInviteEmail(e: React.FormEvent) {
     e.preventDefault();
     setInviteMsg(null);
     try {
-      await apiFetch(`/groups/${groupId}/invite`, {
+      const res = await apiFetch<unknown>(`/groups/${groupId}/invite`, {
         method: "POST",
         body: JSON.stringify({ email: inviteEmail }),
       });
       setInviteEmail("");
-      setInviteMsg({ type: "ok", text: t("inviteCreated") });
+      setInviteMsg({
+        type: "ok",
+        text: isPendingApproval(res) ? t("requestSentToAdmin") : t("inviteCreated"),
+      });
       await loadData();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.code === "REQUEST_EXISTS") {
+        setInviteMsg({ type: "err", text: t("requestAlreadyPending") });
+      } else if (err instanceof ApiError && err.status === 409) {
         const isMember = err.message.toLowerCase().includes("member");
         setInviteMsg({
           type: "err",
@@ -113,16 +142,16 @@ export default function GroupDetailPage() {
 
   async function handleDeleteExpense(expenseId: string) {
     if (!window.confirm(tExp("deleteConfirm"))) return;
-    await apiFetch(`/groups/${groupId}/expenses/${expenseId}`, {
-      method: "DELETE",
-    });
+    try {
+      const res = await apiFetch<unknown>(`/groups/${groupId}/expenses/${expenseId}`, {
+        method: "DELETE",
+      });
+      if (isPendingApproval(res)) setNotice("pending");
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "REQUEST_EXISTS") setNotice("exists");
+      else throw err;
+    }
     await loadData();
-  }
-
-  async function handleDeleteGroup() {
-    if (!window.confirm(t("deleteConfirm"))) return;
-    await apiFetch(`/groups/${groupId}`, { method: "DELETE" });
-    router.replace("/");
   }
 
   function copyLink(id: string, url: string) {
@@ -148,9 +177,22 @@ export default function GroupDetailPage() {
 
   const memberIds = new Set(group.members.map((m) => m.user.id));
   const availableFriends = friends.filter((f) => !memberIds.has(f.id));
-  const isAdmin = group.members.some(
-    (m) => m.user.id === user.id && m.role === "ADMIN"
-  );
+  const isAdmin = group.my_role === "ADMIN";
+  // Uprawnienia z ustawień grupy (backend i tak je wymusza, tu tylko ukrywamy przyciski)
+  // Zwykły członek w grupie z włączoną flagą wysyła prośby zamiast wykonywać akcje od razu
+  const inviteNeedsApproval = !isAdmin && group.only_admin_can_invite;
+
+  // Przy edycji starego wydatku pokazujemy też osoby, które już opuściły grupę,
+  // inaczej modal po cichu usunąłby je z podziału.
+  const modalMembers: GroupMember[] = [...group.members];
+  if (editingExpense) {
+    const former = [editingExpense.paid_by, ...editingExpense.shares.map((s) => s.user)];
+    for (const u of former) {
+      if (!modalMembers.some((m) => m.user.id === u.id)) {
+        modalMembers.push({ user: u, role: "MEMBER", joined_at: "" });
+      }
+    }
+  }
   const myBalance =
     balances.balances.find((b) => b.user.id === user.id)?.net_balance ?? 0;
 
@@ -195,16 +237,6 @@ export default function GroupDetailPage() {
               <Plus className="h-3.5 w-3.5" strokeWidth={2} />
               {tExp("addExpense")}
             </button>
-
-            {isAdmin && (
-              <button
-                onClick={handleDeleteGroup}
-                title={t("deleteGroup")}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-default)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:border-red-900/60 hover:text-[var(--negative)]"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
           </div>
         </div>
 
@@ -240,6 +272,16 @@ export default function GroupDetailPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Lewa / główna kolumna: Zakładki Wydatki & Rozliczenia */}
         <div className="space-y-4 lg:col-span-2">
+          {notice && (
+            <RequestNoticeBanner
+              notice={notice}
+              onShowRequests={() => {
+                setActiveTab("requests");
+                setNotice(null);
+              }}
+              onClose={() => setNotice(null)}
+            />
+          )}
           <div className="flex gap-1 border-b border-[var(--border-default)]">
             <button
               onClick={() => setActiveTab("expenses")}
@@ -265,6 +307,33 @@ export default function GroupDetailPage() {
                   {balances.transfers.length}
                 </span>
               )}
+            </button>
+            <button
+              onClick={() => setActiveTab("requests")}
+              className={`inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+                activeTab === "requests"
+                  ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Inbox className="h-3.5 w-3.5" />
+              {t("tabRequests")}
+              {group.pending_requests_count > 0 && (
+                <span className="font-mono-num rounded bg-[var(--accent-primary)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--accent-primary-fg)]">
+                  {group.pending_requests_count}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab("settings")}
+              className={`inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+                activeTab === "settings"
+                  ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" />
+              {t("tabSettings")}
             </button>
           </div>
 
@@ -375,10 +444,24 @@ export default function GroupDetailPage() {
                 })}
               </div>
             )
-          ) : (
+          ) : activeTab === "balances" ? (
             <BalancesPanel
               groupId={groupId}
               balances={balances}
+              onUpdated={loadData}
+              onNotice={setNotice}
+            />
+          ) : activeTab === "requests" ? (
+            <GroupRequestsPanel
+              group={group}
+              currentUserId={user.id}
+              onChanged={loadData}
+            />
+          ) : (
+            <GroupSettingsPanel
+              group={group}
+              balances={balances}
+              currentUserId={user.id}
               onUpdated={loadData}
             />
           )}
@@ -413,6 +496,12 @@ export default function GroupDetailPage() {
                 </div>
               ))}
             </div>
+
+            {inviteNeedsApproval && (
+              <p className="mt-4 border-t border-[var(--border-default)] pt-4 text-[11px] text-[var(--text-muted)]">
+                {t("inviteNeedsApproval")}
+              </p>
+            )}
 
             {availableFriends.length > 0 && (
               <form
@@ -521,12 +610,13 @@ export default function GroupDetailPage() {
         <ExpenseModal
           groupId={groupId}
           currency={group.currency}
-          members={group.members}
+          members={modalMembers}
           currentUserId={user.id}
           initialExpense={editingExpense}
           openPeopleImmediately={openPeopleInModal}
           onClose={() => setModalOpen(false)}
           onSaved={loadData}
+          onNotice={setNotice}
         />
       )}
     </AppShell>

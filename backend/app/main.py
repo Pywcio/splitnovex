@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import auth, expenses, friends, groups, invitations
+from app.api.v1 import auth, expenses, friends, groups, invitations, requests
 from app.core.config import settings
 
 app = FastAPI(
@@ -22,6 +22,7 @@ app.include_router(friends.router, prefix="/v1")
 app.include_router(groups.router, prefix="/v1")
 app.include_router(invitations.router, prefix="/v1")
 app.include_router(expenses.router, prefix="/v1")
+app.include_router(requests.router, prefix="/v1")
 
 
 @app.get("/v1/health", tags=["Health"])

@@ -18,10 +18,28 @@ export interface AuthResponse {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Kod błędu z backendu, gdy `detail` jest obiektem, np. {"code": "LAST_ADMIN"} */
+  code: string | null;
+  /** Surowe `detail` z odpowiedzi (string albo obiekt z dodatkowymi danymi) */
+  detail: unknown;
+  constructor(status: number, message: string, detail: unknown = null) {
     super(message);
     this.status = status;
+    this.detail = detail;
+    this.code =
+      detail && typeof detail === "object" && "code" in detail
+        ? String((detail as { code: unknown }).code)
+        : null;
   }
+}
+
+/** Odpowiedź 202 z backendu: akcja trafiła do akceptacji admina zamiast wykonać się od razu. */
+export function isPendingApproval(res: unknown): boolean {
+  return (
+    typeof res === "object" &&
+    res !== null &&
+    (res as { status?: unknown }).status === "pending_approval"
+  );
 }
 
 export function getTokens() {
@@ -88,7 +106,12 @@ export async function apiFetch<T>(
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: "Request failed" }));
-    throw new ApiError(res.status, body.detail || "Request failed");
+    const detail = body.detail ?? "Request failed";
+    const message =
+      typeof detail === "string"
+        ? detail
+        : (detail as { code?: string }).code ?? "Request failed";
+    throw new ApiError(res.status, message, detail);
   }
 
   if (res.status === 204) return undefined as T;

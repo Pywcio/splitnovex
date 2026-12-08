@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { ArrowRight, Check, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, isPendingApproval } from "@/lib/api";
+import type { RequestNotice } from "@/components/request-notice";
 import { formatMoney } from "@/lib/money";
 import { GroupBalances, SuggestedTransfer } from "@/lib/types";
 
@@ -11,12 +12,14 @@ interface BalancesPanelProps {
   groupId: string;
   balances: GroupBalances;
   onUpdated: () => Promise<void>;
+  onNotice?: (notice: RequestNotice) => void;
 }
 
 export function BalancesPanel({
   groupId,
   balances,
   onUpdated,
+  onNotice,
 }: BalancesPanelProps) {
   const t = useTranslations("expenses");
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -25,7 +28,7 @@ export function BalancesPanel({
     const key = `${tr.from_user.id}-${tr.to_user.id}`;
     setBusyKey(key);
     try {
-      await apiFetch(`/groups/${groupId}/settlements`, {
+      const res = await apiFetch<unknown>(`/groups/${groupId}/settlements`, {
         method: "POST",
         body: JSON.stringify({
           from_user_id: tr.from_user.id,
@@ -34,6 +37,10 @@ export function BalancesPanel({
         }),
       });
       await onUpdated();
+      if (isPendingApproval(res)) onNotice?.("pending");
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "REQUEST_EXISTS") onNotice?.("exists");
+      else throw err;
     } finally {
       setBusyKey(null);
     }
@@ -42,10 +49,14 @@ export function BalancesPanel({
   async function handleUndoSettlement(id: string) {
     setBusyKey(id);
     try {
-      await apiFetch(`/groups/${groupId}/settlements/${id}`, {
+      const res = await apiFetch<unknown>(`/groups/${groupId}/settlements/${id}`, {
         method: "DELETE",
       });
       await onUpdated();
+      if (isPendingApproval(res)) onNotice?.("pending");
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "REQUEST_EXISTS") onNotice?.("exists");
+      else throw err;
     } finally {
       setBusyKey(null);
     }

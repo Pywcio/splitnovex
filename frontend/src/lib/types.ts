@@ -26,6 +26,7 @@ export interface GroupListItem {
   member_count: number;
   my_role: GroupRole;
   created_at: string;
+  pending_requests_count: number;
 }
 
 export interface GroupMember {
@@ -55,11 +56,52 @@ export interface GroupDetail {
   description: string | null;
   currency: string;
   created_at: string;
+  only_admin_can_invite: boolean;
+  only_admin_can_edit_expenses: boolean;
+  my_role: GroupRole;
+  pending_requests_count: number;
   members: GroupMember[];
   pending_invitations: InvitationItem[];
 }
 
 export type SplitType = "EQUAL" | "WEIGHT" | "EXACT" | "PERCENTAGE";
+
+export type RequestType =
+  | "EXPENSE_CREATE"
+  | "EXPENSE_UPDATE"
+  | "EXPENSE_DELETE"
+  | "SETTLEMENT_CREATE"
+  | "SETTLEMENT_DELETE"
+  | "MEMBER_ADD"
+  | "MEMBER_INVITE";
+
+export type RequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+
+/** Prośba członka o akceptację admina (patrz backend: app/api/v1/requests.py) */
+export interface GroupRequestItem {
+  id: string;
+  type: RequestType;
+  status: RequestStatus;
+  requester: FriendUser;
+  target_id: string | null;
+  payload: Record<string, unknown> | null;
+  details: {
+    missing?: boolean;
+    title?: string;
+    amount?: number;
+    old_title?: string;
+    old_amount?: number;
+    paid_by_name?: string;
+    participants?: number;
+    from_name?: string;
+    to_name?: string;
+    name?: string;
+    email?: string;
+  };
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: FriendUser | null;
+}
 
 export interface ExpenseShareItem {
   user: FriendUser;

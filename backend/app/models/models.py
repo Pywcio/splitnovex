@@ -14,7 +14,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -48,6 +48,23 @@ class SplitType(str, enum.Enum):
     WEIGHT = "WEIGHT"
     EXACT = "EXACT"
     PERCENTAGE = "PERCENTAGE"
+
+class RequestType(str, enum.Enum):
+    EXPENSE_CREATE = "EXPENSE_CREATE"
+    EXPENSE_UPDATE = "EXPENSE_UPDATE"
+    EXPENSE_DELETE = "EXPENSE_DELETE"
+    SETTLEMENT_CREATE = "SETTLEMENT_CREATE"
+    SETTLEMENT_DELETE = "SETTLEMENT_DELETE"
+    MEMBER_ADD = "MEMBER_ADD"
+    MEMBER_INVITE = "MEMBER_INVITE"
+
+
+class RequestStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    CANCELLED = "CANCELLED"
+
 
 class CodePurpose(str, enum.Enum):
     EMAIL_VERIFY = "EMAIL_VERIFY"
@@ -93,6 +110,13 @@ class Group(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), default="PLN", nullable=False)
+    # Uprawnienia ustawiane przez adminów grupy
+    only_admin_can_invite: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    only_admin_can_edit_expenses: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     created_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -190,3 +214,28 @@ class VerificationCode(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped["User"] = relationship()
+
+class GroupRequest(Base):
+    """Prośba zwykłego członka o wykonanie akcji, którą w tej grupie zatwierdza admin."""
+
+    __tablename__ = "group_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True, nullable=False)
+    requester_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    type: Mapped[RequestType] = mapped_column(Enum(RequestType), nullable=False)
+    status: Mapped[RequestStatus] = mapped_column(
+        Enum(RequestStatus), default=RequestStatus.PENDING, nullable=False, index=True
+    )
+    # Wydatek / spłata / użytkownik, którego dotyczy prośba (bez FK: obiekt mógł zniknąć)
+    target_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # Dane akcji, np. treść wydatku albo e-mail zapraszanej osoby
+    payload: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    requester: Mapped["User"] = relationship(foreign_keys=[requester_id])
+    resolved_by: Mapped["User | None"] = relationship(foreign_keys=[resolved_by_id])

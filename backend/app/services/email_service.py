@@ -301,3 +301,79 @@ def send_friend_request_email(
         _render_html(locale, title, p_html, html.escape(reason), button=(label, url)),
         _plain_text(p_text, reason, link=friends_url),
     )
+
+
+def _money(grosze: int | None, currency: str) -> str:
+    if grosze is None:
+        return "?"
+    sign = "-" if grosze < 0 else ""
+    zl, gr = divmod(abs(int(grosze)), 100)
+    return f"{sign}{zl:,}".replace(",", " ") + f",{gr:02d} {currency}"
+
+
+def describe_request_text(request_type: str, d: dict, currency: str, locale: str = "pl") -> str:
+    """Jednozdaniowy opis prośby (bez HTML) — używany w mailu."""
+    m = lambda key: _money(d.get(key), currency)  # noqa: E731
+    pl = {
+        "EXPENSE_CREATE": f"Nowy wydatek „{d.get('title')}” na {m('amount')}",
+        "EXPENSE_UPDATE": f"Zmiana wydatku „{d.get('old_title')}” ({m('old_amount')}) na „{d.get('title')}” ({m('amount')})",
+        "EXPENSE_DELETE": f"Usunięcie wydatku „{d.get('title')}” ({m('amount')})",
+        "SETTLEMENT_CREATE": f"Spłata {d.get('from_name')} → {d.get('to_name')}: {m('amount')}",
+        "SETTLEMENT_DELETE": f"Cofnięcie spłaty {d.get('from_name')} → {d.get('to_name')}: {m('amount')}",
+        "MEMBER_ADD": f"Dodanie do grupy: {d.get('name')} ({d.get('email')})",
+        "MEMBER_INVITE": f"Zaproszenie do grupy dla {d.get('email')}",
+    }
+    en = {
+        "EXPENSE_CREATE": f"New expense “{d.get('title')}” for {m('amount')}",
+        "EXPENSE_UPDATE": f"Change expense “{d.get('old_title')}” ({m('old_amount')}) to “{d.get('title')}” ({m('amount')})",
+        "EXPENSE_DELETE": f"Delete expense “{d.get('title')}” ({m('amount')})",
+        "SETTLEMENT_CREATE": f"Payment {d.get('from_name')} → {d.get('to_name')}: {m('amount')}",
+        "SETTLEMENT_DELETE": f"Undo payment {d.get('from_name')} → {d.get('to_name')}: {m('amount')}",
+        "MEMBER_ADD": f"Add to group: {d.get('name')} ({d.get('email')})",
+        "MEMBER_INVITE": f"Invite {d.get('email')} to the group",
+    }
+    return (en if locale == "en" else pl).get(request_type, request_type)
+
+
+def send_group_request_email(
+    to_email: str,
+    requester_name: str,
+    group_name: str,
+    currency: str,
+    request_type: str,
+    details: dict,
+    requests_url: str,
+    locale: str = "pl",
+) -> None:
+    summary = describe_request_text(request_type, details, currency, locale)
+    req_h, grp_h, sum_h = html.escape(requester_name), html.escape(group_name), html.escape(summary)
+    url = html.escape(requests_url, quote=True)
+    if locale == "en":
+        subject = f"{requester_name} is asking for approval in {group_name}"
+        title = "New request to approve"
+        p_html = [
+            f"<strong>{req_h}</strong> sent a request in the group <strong>{grp_h}</strong>:",
+            f"<strong>{sum_h}</strong>",
+            "As a group admin you can approve or reject it on the Requests tab.",
+        ]
+        p_text = [f"{requester_name} sent a request in the group {group_name}:", summary, p_html[2]]
+        label = "Review request"
+        reason = "You received this email because you are an admin of this group in SplitNoVEX."
+    else:
+        subject = f"{requester_name} prosi o akceptację w grupie {group_name}"
+        title = "Nowa prośba do akceptacji"
+        p_html = [
+            f"<strong>{req_h}</strong> wysłał(a) prośbę w grupie <strong>{grp_h}</strong>:",
+            f"<strong>{sum_h}</strong>",
+            "Jako admin grupy możesz ją zatwierdzić lub odrzucić w zakładce Prośby.",
+        ]
+        p_text = [f"{requester_name} wysłał(a) prośbę w grupie {group_name}:", summary, p_html[2]]
+        label = "Zobacz prośbę"
+        reason = "Otrzymujesz tę wiadomość, bo jesteś adminem tej grupy w SplitNoVEX."
+
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, title, p_html, html.escape(reason), button=(label, url)),
+        _plain_text(p_text, reason, link=requests_url),
+    )

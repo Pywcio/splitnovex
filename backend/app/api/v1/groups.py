@@ -17,6 +17,7 @@ from app.models.models import (
     Invitation,
     InvitationStatus,
     InvitationType,
+    RequestType,
     User,
 )
 from app.schemas.friends import FriendUser
@@ -27,8 +28,13 @@ from app.schemas.groups import (
     GroupInviteEmailRequest,
     GroupListItem,
     GroupMemberResponse,
+    GroupMemberRoleUpdateRequest,
+    GroupSettingsUpdateRequest,
     InvitationResponse,
 )
+from app.services import group_actions as actions
+from app.services.balances import user_net_balance
+from app.services.group_requests import create_request, needs_approval, pending_count
 from app.services.email_service import frontend_link, send_group_invitation_email
 
 router = APIRouter(prefix="/groups", tags=["Groups"])
@@ -107,6 +113,39 @@ def _require_group_membership(
     return membership
 
 
+def _require_admin(membership: GroupMember) -> None:
+    if membership.role != GroupRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only group admins can do this",
+        )
+
+
+
+
+def _count_admins(db: Session, group_id: uuid.UUID) -> int:
+    return len(
+        db.scalars(
+            select(GroupMember.id).where(
+                GroupMember.group_id == group_id, GroupMember.role == GroupRole.ADMIN
+            )
+        ).all()
+    )
+
+
+def _require_settled(db: Session, group_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    """
+    Nie pozwalamy odejść/usunąć osoby z niezerowym saldem: spłaty da się rejestrować
+    tylko między członkami, więc jej dług/nadpłata wisiałyby w grupie na zawsze.
+    """
+    balance = user_net_balance(db, group_id, user_id)
+    if balance != 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "BALANCE_NOT_SETTLED", "balance": balance},
+        )
+
+
 @router.get("", response_model=list[GroupListItem])
 def list_my_groups(
     current_user: User = Depends(get_verified_user),
@@ -129,6 +168,10 @@ def list_my_groups(
             member_count=len(m.group.members),
             my_role=m.role,
             created_at=m.group.created_at,
+            # Licznik na liście grup pokazujemy tylko adminom (to oni rozpatrują prośby)
+            pending_requests_count=(
+                pending_count(db, m.group.id) if m.role == GroupRole.ADMIN else 0
+            ),
         )
         for m in memberships
     ]
@@ -145,6 +188,8 @@ def create_group(
         name=payload.name.strip(),
         description=payload.description.strip() if payload.description else None,
         currency=payload.currency,
+        only_admin_can_invite=payload.only_admin_can_invite,
+        only_admin_can_edit_expenses=payload.only_admin_can_edit_expenses,
         created_by_id=current_user.id,
     )
     db.add(group)
@@ -197,7 +242,7 @@ def get_group_detail(
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
+    my_membership = _require_group_membership(db, group_id, current_user.id)
 
     group = db.scalar(
         select(Group)
@@ -225,6 +270,14 @@ def get_group_detail(
         description=group.description,
         currency=group.currency,
         created_at=group.created_at,
+        only_admin_can_invite=group.only_admin_can_invite,
+        only_admin_can_edit_expenses=group.only_admin_can_edit_expenses,
+        my_role=my_membership.role,
+        pending_requests_count=pending_count(
+            db,
+            group_id,
+            None if my_membership.role == GroupRole.ADMIN else current_user.id,
+        ),
         members=[
             GroupMemberResponse(
                 user=FriendUser.model_validate(m.user),
@@ -237,39 +290,38 @@ def get_group_detail(
     )
 
 
-@router.post("/{group_id}/members", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{group_id}/members",
+    status_code=status.HTTP_201_CREATED,
+    responses={202: {"description": "Wysłano prośbę do akceptacji admina"}},
+)
 def add_friend_to_group(
     group_id: uuid.UUID,
     payload: GroupAddMemberRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
-
-    valid_friends = _get_accepted_friend_ids(db, current_user.id)
-    if payload.user_id not in valid_friends:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You can only add accepted friends directly",
+    membership = _require_group_membership(db, group_id, current_user.id)
+    group = db.get(Group, group_id)
+    if needs_approval(group, membership, RequestType.MEMBER_ADD):
+        actions.validate_member_add(db, group_id, payload.user_id, current_user.id)
+        return create_request(
+            db, background_tasks, group, current_user, RequestType.MEMBER_ADD,
+            target_id=payload.user_id,
         )
 
-    existing = db.scalar(
-        select(GroupMember).where(
-            GroupMember.group_id == group_id, GroupMember.user_id == payload.user_id
-        )
-    )
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="User is already in this group",
-        )
-
-    db.add(GroupMember(group_id=group_id, user_id=payload.user_id, role=GroupRole.MEMBER))
+    actions.apply_member_add(db, group_id, payload.user_id, current_user.id)
     db.commit()
     return {"status": "added"}
 
 
-@router.post("/{group_id}/invite", response_model=InvitationResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{group_id}/invite",
+    response_model=InvitationResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={202: {"description": "Wysłano prośbę do akceptacji admina"}},
+)
 def invite_email_to_group(
     group_id: uuid.UUID,
     payload: GroupInviteEmailRequest,
@@ -277,44 +329,17 @@ def invite_email_to_group(
     current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
-    _require_group_membership(db, group_id, current_user.id)
+    membership = _require_group_membership(db, group_id, current_user.id)
+    group = db.get(Group, group_id)
     email = payload.email.strip().lower()
-
-    # Sprawdzamy, czy osoba z tym mailem nie jest już w grupie
-    existing_member = db.scalar(
-        select(GroupMember)
-        .join(User, GroupMember.user_id == User.id)
-        .where(GroupMember.group_id == group_id, User.email == email)
-    )
-    if existing_member:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="User with this email is already a member",
+    if needs_approval(group, membership, RequestType.MEMBER_INVITE):
+        actions.validate_invite(db, group_id, email)
+        return create_request(
+            db, background_tasks, group, current_user, RequestType.MEMBER_INVITE,
+            payload={"email": email},
         )
 
-    now = datetime.now(timezone.utc)
-    existing_invite = db.scalar(
-        select(Invitation).where(
-            Invitation.group_id == group_id,
-            Invitation.email == email,
-            Invitation.status == InvitationStatus.PENDING,
-            Invitation.expires_at > now,
-        )
-    )
-    if existing_invite:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Pending invitation already exists for this email",
-        )
-
-    inv = Invitation(
-        email=email,
-        type=InvitationType.GROUP,
-        group_id=group_id,
-        inviter_id=current_user.id,
-        expires_at=now + timedelta(days=7),
-    )
-    db.add(inv)
+    inv = actions.apply_invite(db, group_id, email, current_user.id)
     db.commit()
 
     inv_loaded = db.scalar(
@@ -324,6 +349,120 @@ def invite_email_to_group(
     )
     _queue_invitation_emails(db, background_tasks, [inv_loaded], current_user, inv_loaded.group.name)
     return _build_invite_response(inv_loaded)
+
+
+@router.patch("/{group_id}/settings", response_model=GroupDetailResponse)
+def update_group_settings(
+    group_id: uuid.UUID,
+    payload: GroupSettingsUpdateRequest,
+    current_user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    membership = _require_group_membership(db, group_id, current_user.id)
+    _require_admin(membership)
+
+    group = db.get(Group, group_id)
+    # exclude_unset: zmieniamy tylko pola, które klient faktycznie przysłał
+    changes = payload.model_dump(exclude_unset=True)
+    if "name" in changes and changes["name"] is not None:
+        group.name = changes["name"].strip()
+    if "description" in changes:
+        desc = (changes["description"] or "").strip()
+        group.description = desc or None
+    for flag in ("only_admin_can_invite", "only_admin_can_edit_expenses"):
+        if changes.get(flag) is not None:
+            setattr(group, flag, changes[flag])
+
+    db.commit()
+    return get_group_detail(group_id, current_user=current_user, db=db)
+
+
+@router.patch("/{group_id}/members/{user_id}", status_code=status.HTTP_200_OK)
+def update_member_role(
+    group_id: uuid.UUID,
+    user_id: uuid.UUID,
+    payload: GroupMemberRoleUpdateRequest,
+    current_user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    membership = _require_group_membership(db, group_id, current_user.id)
+    _require_admin(membership)
+
+    target = db.scalar(
+        select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user_id)
+    )
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
+
+    # Grupa zawsze musi mieć co najmniej jednego admina
+    if (
+        target.role == GroupRole.ADMIN
+        and payload.role == GroupRole.MEMBER
+        and _count_admins(db, group_id) <= 1
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "LAST_ADMIN"},
+        )
+
+    target.role = payload.role
+    db.commit()
+    return {"status": "updated", "role": target.role}
+
+
+@router.delete("/{group_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_member(
+    group_id: uuid.UUID,
+    user_id: uuid.UUID,
+    current_user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    membership = _require_group_membership(db, group_id, current_user.id)
+    _require_admin(membership)
+
+    if user_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "USE_LEAVE"},
+        )
+
+    target = db.scalar(
+        select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user_id)
+    )
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
+
+    _require_settled(db, group_id, user_id)
+    db.delete(target)
+    db.commit()
+
+
+@router.post("/{group_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
+def leave_group(
+    group_id: uuid.UUID,
+    current_user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    membership = _require_group_membership(db, group_id, current_user.id)
+
+    member_count = len(
+        db.scalars(select(GroupMember.id).where(GroupMember.group_id == group_id)).all()
+    )
+    if member_count <= 1:
+        # Ostatnia osoba: zamiast pustej grupy-sieroty niech ją usunie
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "LAST_MEMBER"},
+        )
+    if membership.role == GroupRole.ADMIN and _count_admins(db, group_id) <= 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "LAST_ADMIN"},
+        )
+
+    _require_settled(db, group_id, current_user.id)
+    db.delete(membership)
+    db.commit()
 
 
 @router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
