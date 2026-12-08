@@ -7,4 +7,5 @@ from app.models.models import (
     Invitation,
     Settlement,
     User,
+    VerificationCode,
 )

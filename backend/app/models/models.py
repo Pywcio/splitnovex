@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Enum,
     Float,
@@ -48,9 +49,17 @@ class SplitType(str, enum.Enum):
     EXACT = "EXACT"
     PERCENTAGE = "PERCENTAGE"
 
+class CodePurpose(str, enum.Enum):
+    EMAIL_VERIFY = "EMAIL_VERIFY"
+    PASSWORD_RESET = "PASSWORD_RESET"
+
 
 class User(Base):
     __tablename__ = "users"
+
+    is_email_verified: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
@@ -167,3 +176,17 @@ class Settlement(Base):
     group: Mapped["Group"] = relationship(back_populates="settlements")
     from_user: Mapped["User"] = relationship(foreign_keys=[from_user_id])
     to_user: Mapped["User"] = relationship(foreign_keys=[to_user_id])
+
+class VerificationCode(Base):
+    __tablename__ = "verification_codes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    purpose: Mapped[CodePurpose] = mapped_column(Enum(CodePurpose), nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped["User"] = relationship()

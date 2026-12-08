@@ -1,10 +1,10 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import get_verified_user
 from app.core.database import get_db
 from app.models.models import Friendship, FriendshipStatus, User
 from app.schemas.friends import (
@@ -13,13 +13,27 @@ from app.schemas.friends import (
     FriendsOverviewResponse,
     FriendUser,
 )
+from app.services.email_service import frontend_link, send_friend_request_email
 
 router = APIRouter(prefix="/friends", tags=["Friends"])
 
 
+def _queue_friend_request_email(
+    background_tasks: BackgroundTasks, sender: User, receiver: User
+) -> None:
+    background_tasks.add_task(
+        send_friend_request_email,
+        receiver.email,
+        sender.name,
+        sender.email,
+        frontend_link("/friends", receiver.locale),
+        receiver.locale,
+    )
+
+
 @router.get("", response_model=FriendsOverviewResponse)
 def get_friends_overview(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     stmt = (
@@ -71,7 +85,8 @@ def get_friends_overview(
 @router.post("/request", status_code=status.HTTP_201_CREATED)
 def send_friend_request(
     payload: FriendRequestCreate,
-    current_user: User = Depends(get_current_user),
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     target_email = payload.email.strip().lower()
@@ -124,6 +139,7 @@ def send_friend_request(
         existing.receiver_id = target_user.id
         existing.status = FriendshipStatus.PENDING
         db.commit()
+        _queue_friend_request_email(background_tasks, current_user, target_user)
         return {"status": "pending", "friendship_id": str(existing.id)}
 
     friendship = Friendship(
@@ -134,13 +150,14 @@ def send_friend_request(
     db.add(friendship)
     db.commit()
     db.refresh(friendship)
+    _queue_friend_request_email(background_tasks, current_user, target_user)
     return {"status": "pending", "friendship_id": str(friendship.id)}
 
 
 @router.post("/requests/{friendship_id}/accept")
 def accept_friend_request(
     friendship_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     friendship = db.get(Friendship, friendship_id)
@@ -162,7 +179,7 @@ def accept_friend_request(
 @router.post("/requests/{friendship_id}/decline")
 def decline_friend_request(
     friendship_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     friendship = db.get(Friendship, friendship_id)
@@ -184,7 +201,7 @@ def decline_friend_request(
 @router.delete("/{friend_user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_friend_or_cancel_request(
     friend_user_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     friendship = db.scalar(

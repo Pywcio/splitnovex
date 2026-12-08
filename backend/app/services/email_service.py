@@ -1,0 +1,303 @@
+import html
+import logging
+import smtplib
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
+
+import resend
+
+from app.core.config import settings
+
+logger = logging.getLogger("splitnovex.email")
+
+
+def frontend_link(path: str, locale: str = "pl") -> str:
+    """Pełny link do frontendu. PL jest domyślny (bez prefiksu), EN pod /en (next-intl "as-needed")."""
+    prefix = "/en" if locale == "en" else ""
+    return f"{settings.FRONTEND_URL.rstrip('/')}{prefix}{path}"
+
+
+# ---------------------------------------------------------------------------
+# Szablon HTML
+# Zasady pod filtry antyspamowe: kompletny dokument (<head>, charset, <title>),
+# jasne tło i wysoki kontrast tekstu, rozsądna ilość tekstu względem linków,
+# widoczny pełny URL obok przycisku oraz stopka wyjaśniająca, skąd mail.
+# ---------------------------------------------------------------------------
+
+_FOOTER = {
+    "pl": "Wiadomość wysłana automatycznie przez SplitNoVEX ({app_url}).",
+    "en": "This message was sent automatically by SplitNoVEX ({app_url}).",
+}
+
+
+def _render_html(
+    locale: str,
+    title: str,
+    paragraphs: list[str],
+    reason: str,
+    code: str | None = None,
+    button: tuple[str, str] | None = None,
+) -> str:
+    """Wszystkie argumenty tekstowe muszą być już zescapowane (html.escape)."""
+    lang = "en" if locale == "en" else "pl"
+    app_url = html.escape(settings.FRONTEND_URL.rstrip("/"), quote=True)
+
+    body = "".join(
+        f'<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#27272a;">{p}</p>'
+        for p in paragraphs
+    )
+    if code:
+        body += (
+            '<p style="margin:20px 0;padding:14px;background:#f4f4f5;border:1px solid #e4e4e7;'
+            "border-radius:6px;text-align:center;font-family:Consolas,Menlo,monospace;"
+            f'font-size:28px;font-weight:700;letter-spacing:6px;color:#09090b;">{code}</p>'
+        )
+    if button:
+        label, url = button
+        body += (
+            '<p style="margin:22px 0 8px;">'
+            f'<a href="{url}" style="display:inline-block;padding:11px 20px;background:#18181b;'
+            'color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;font-size:14px;">'
+            f"{label}</a></p>"
+            f'<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#52525b;word-break:break-all;">'
+            f'<a href="{url}" style="color:#52525b;">{url}</a></p>'
+        )
+
+    footer = _FOOTER[lang].format(app_url=f'<a href="{app_url}" style="color:#52525b;">{app_url}</a>')
+
+    return f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+</head>
+<body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:8px;padding:28px;">
+<p style="margin:0 0 20px;font-size:15px;font-weight:700;color:#09090b;">SplitNoVEX</p>
+<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;font-weight:600;color:#09090b;">{title}</h1>
+{body}
+<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e4e4e7;font-size:13px;line-height:1.5;color:#52525b;">{reason}<br>{footer}</p>
+</div>
+</body>
+</html>"""
+
+
+def _plain_text(paragraphs: list[str], reason: str, code: str | None = None, link: str | None = None) -> str:
+    """Wersja tekstowa (multipart/alternative) — argumenty BEZ escapowania HTML."""
+    parts = list(paragraphs)
+    if code:
+        parts.append(code)
+    if link:
+        parts.append(link)
+    parts.append("--")
+    parts.append(reason)
+    parts.append(f"SplitNoVEX - {settings.FRONTEND_URL.rstrip('/')}")
+    return "\n\n".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Wysyłka
+# ---------------------------------------------------------------------------
+
+
+def _sender_domain() -> str:
+    _, addr = parseaddr(settings.EMAIL_FROM)
+    return addr.rsplit("@", 1)[-1] if "@" in addr else "localhost"
+
+
+def send_email(to_email: str, subject: str, html_content: str, text_content: str) -> None:
+    provider = settings.EMAIL_PROVIDER.strip().lower()
+
+    if provider == "console":
+        print("=" * 60)
+        print(f"[EMAIL CONSOLE] To: {to_email}")
+        print(f"[EMAIL CONSOLE] Subject: {subject}")
+        print(text_content)
+        print("=" * 60)
+        return
+
+    if provider == "resend":
+        if not settings.RESEND_API_KEY:
+            logger.error("RESEND_API_KEY is not configured")
+            return
+        resend.api_key = settings.RESEND_API_KEY
+        resend.Emails.send(
+            {
+                "from": settings.EMAIL_FROM,
+                "to": [to_email],
+                "subject": subject,
+                "html": html_content,
+                "text": text_content,
+            }
+        )
+        return
+
+    if provider == "smtp":
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = settings.EMAIL_FROM
+        msg["To"] = to_email
+        # Własne Date i Message-ID w domenie nadawcy (zamiast doklejanych przez serwer OVH)
+        msg["Date"] = formatdate(usegmt=True)
+        msg["Message-ID"] = make_msgid(domain=_sender_domain())
+        msg.set_content(text_content)
+        msg.add_alternative(html_content, subtype="html")
+
+        try:
+            if settings.SMTP_USE_SSL:
+                with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+                    if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+                    if settings.SMTP_USE_TLS:
+                        server.starttls()
+                    if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                    server.send_message(msg)
+        except Exception as exc:
+            logger.exception("Failed to send SMTP email to %s: %s", to_email, exc)
+        return
+
+    logger.warning("Unknown EMAIL_PROVIDER=%s", provider)
+
+
+# ---------------------------------------------------------------------------
+# Konkretne wiadomości
+# ---------------------------------------------------------------------------
+
+
+def send_verification_code_email(to_email: str, name: str, code: str, locale: str = "pl") -> None:
+    n = html.escape(name)
+    if locale == "en":
+        subject = "Confirm your SplitNoVEX email address"
+        title = "Confirm your email address"
+        p_html = [
+            f"Hi {n},",
+            "thanks for signing up for SplitNoVEX. Enter the code below in the app to confirm your email address. The code is valid for 15 minutes.",
+        ]
+        p_text = [f"Hi {name},", p_html[1]]
+        reason = f"You received this email because an account was created for {to_email}. If it wasn't you, just ignore this message."
+    else:
+        subject = "Potwierdź adres e-mail w SplitNoVEX"
+        title = "Potwierdź swój adres e-mail"
+        p_html = [
+            f"Cześć {n},",
+            "dziękujemy za założenie konta w SplitNoVEX. Wpisz poniższy kod w aplikacji, aby potwierdzić adres e-mail. Kod jest ważny przez 15 minut.",
+        ]
+        p_text = [f"Cześć {name},", p_html[1]]
+        reason = f"Otrzymujesz tę wiadomość, bo na adres {to_email} założono konto. Jeśli to nie Ty, po prostu ją zignoruj."
+
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, title, p_html, html.escape(reason), code=code),
+        _plain_text(p_text, reason, code=code),
+    )
+
+
+def send_password_reset_email(to_email: str, name: str, code: str, locale: str = "pl") -> None:
+    n = html.escape(name)
+    if locale == "en":
+        subject = "Your SplitNoVEX password reset code"
+        title = "Reset your password"
+        p_html = [
+            f"Hi {n},",
+            "we received a request to reset your SplitNoVEX password. Enter the code below in the app to set a new password. The code is valid for 15 minutes.",
+        ]
+        p_text = [f"Hi {name},", p_html[1]]
+        reason = "If you didn't request a password reset, ignore this email — your password stays unchanged."
+    else:
+        subject = "Kod do zmiany hasła w SplitNoVEX"
+        title = "Zmiana hasła"
+        p_html = [
+            f"Cześć {n},",
+            "otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta SplitNoVEX. Wpisz poniższy kod w aplikacji, aby ustawić nowe hasło. Kod jest ważny przez 15 minut.",
+        ]
+        p_text = [f"Cześć {name},", p_html[1]]
+        reason = "Jeśli to nie Ty prosiłeś(-aś) o zmianę hasła, zignoruj tę wiadomość — hasło pozostanie bez zmian."
+
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, title, p_html, html.escape(reason), code=code),
+        _plain_text(p_text, reason, code=code),
+    )
+
+
+def send_group_invitation_email(
+    to_email: str, inviter_name: str, group_name: str, invite_url: str, locale: str = "pl"
+) -> None:
+    inv = html.escape(inviter_name)
+    grp = html.escape(group_name)
+    url = html.escape(invite_url, quote=True)
+    if locale == "en":
+        subject = f"{inviter_name} invited you to the group {group_name} on SplitNoVEX"
+        title = f"Invitation to the group {grp}"
+        p_html = [
+            f"<strong>{inv}</strong> invited you to the group <strong>{grp}</strong> on SplitNoVEX — an app for splitting shared expenses with friends.",
+            "Open the invitation to join the group. If you don't have an account yet, you can create one with this email address. The invitation is valid for 7 days.",
+        ]
+        p_text = [
+            f"{inviter_name} invited you to the group {group_name} on SplitNoVEX — an app for splitting shared expenses with friends.",
+            p_html[1],
+        ]
+        label = "Open invitation"
+        reason = f"You received this email because {inviter_name} entered your address ({to_email}) in SplitNoVEX."
+    else:
+        subject = f"{inviter_name} zaprasza Cię do grupy {group_name} w SplitNoVEX"
+        title = f"Zaproszenie do grupy {grp}"
+        p_html = [
+            f"<strong>{inv}</strong> zaprasza Cię do grupy <strong>{grp}</strong> w SplitNoVEX — aplikacji do dzielenia wspólnych wydatków ze znajomymi.",
+            "Otwórz zaproszenie, aby dołączyć do grupy. Jeśli nie masz jeszcze konta, założysz je na ten adres e-mail. Zaproszenie jest ważne 7 dni.",
+        ]
+        p_text = [
+            f"{inviter_name} zaprasza Cię do grupy {group_name} w SplitNoVEX — aplikacji do dzielenia wspólnych wydatków ze znajomymi.",
+            p_html[1],
+        ]
+        label = "Otwórz zaproszenie"
+        reason = f"Otrzymujesz tę wiadomość, bo {inviter_name} podał(a) Twój adres ({to_email}) w SplitNoVEX."
+
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, title, p_html, html.escape(reason), button=(label, url)),
+        _plain_text(p_text, reason, link=invite_url),
+    )
+
+
+def send_friend_request_email(
+    to_email: str, sender_name: str, sender_email: str, friends_url: str, locale: str = "pl"
+) -> None:
+    s_name = html.escape(sender_name)
+    s_mail = html.escape(sender_email)
+    url = html.escape(friends_url, quote=True)
+    if locale == "en":
+        subject = f"{sender_name} sent you a friend request on SplitNoVEX"
+        title = "New friend request"
+        p_html = [
+            f"<strong>{s_name}</strong> ({s_mail}) sent you a friend request on SplitNoVEX.",
+            "Once you accept it, you'll be able to add each other to groups and split expenses.",
+        ]
+        p_text = [f"{sender_name} ({sender_email}) sent you a friend request on SplitNoVEX.", p_html[1]]
+        label = "Review request"
+        reason = f"You received this email because {sender_name} entered your address ({to_email}) in SplitNoVEX."
+    else:
+        subject = f"{sender_name} zaprasza Cię do znajomych w SplitNoVEX"
+        title = "Nowe zaproszenie do znajomych"
+        p_html = [
+            f"<strong>{s_name}</strong> ({s_mail}) zaprasza Cię do znajomych w SplitNoVEX.",
+            "Po akceptacji będziecie mogli dodawać się nawzajem do grup i dzielić wydatki.",
+        ]
+        p_text = [f"{sender_name} ({sender_email}) zaprasza Cię do znajomych w SplitNoVEX.", p_html[1]]
+        label = "Zobacz zaproszenie"
+        reason = f"Otrzymujesz tę wiadomość, bo {sender_name} podał(a) Twój adres ({to_email}) w SplitNoVEX."
+
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, title, p_html, html.escape(reason), button=(label, url)),
+        _plain_text(p_text, reason, link=friends_url),
+    )

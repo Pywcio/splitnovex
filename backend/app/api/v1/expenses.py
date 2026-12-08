@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import get_verified_user
 from app.api.v1.groups import _require_group_membership
 from app.core.database import get_db
 from app.models.models import (
@@ -68,7 +68,7 @@ def _get_group_member_ids(db: Session, group_id: uuid.UUID) -> set[uuid.UUID]:
 @router.get("/expenses", response_model=list[ExpenseResponse])
 def list_group_expenses(
     group_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -90,7 +90,7 @@ def list_group_expenses(
 def create_expense(
     group_id: uuid.UUID,
     payload: ExpenseCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -165,7 +165,7 @@ def update_expense(
     group_id: uuid.UUID,
     expense_id: uuid.UUID,
     payload: ExpenseCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -243,7 +243,7 @@ def update_expense(
 def delete_expense(
     group_id: uuid.UUID,
     expense_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -260,7 +260,7 @@ def delete_expense(
 @router.get("/balances", response_model=GroupBalancesResponse)
 def get_group_balances(
     group_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -363,7 +363,7 @@ def get_group_balances(
 def record_settlement(
     group_id: uuid.UUID,
     payload: SettlementCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -408,7 +408,7 @@ def record_settlement(
 def delete_settlement(
     group_id: uuid.UUID,
     settlement_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)

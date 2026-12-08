@@ -1,11 +1,16 @@
+import hashlib
+import hmac
+import secrets
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
@@ -14,21 +19,107 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import User
+from app.models.models import CodePurpose, User, VerificationCode
 from app.schemas.auth import (
     AuthResponse,
+    ForgotPasswordRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserResponse,
+    VerifyEmailRequest,
+)
+from app.services.email_service import (
+    send_password_reset_email,
+    send_verification_code_email,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
+CODE_TTL_MINUTES = 15
+MAX_CODE_ATTEMPTS = 5
+RESEND_COOLDOWN_SECONDS = 60
+
+
+def _hash_code(code: str) -> str:
+    return hashlib.sha256(f"{settings.JWT_SECRET_KEY}:{code}".encode()).hexdigest()
+
+
+def _create_verification_code(
+    db: Session, user_id: uuid.UUID, purpose: CodePurpose
+) -> str:
+    now = datetime.now(timezone.utc)
+    # Unieważniamy poprzednie nieużyte kody dla tego celu
+    old_codes = db.scalars(
+        select(VerificationCode).where(
+            VerificationCode.user_id == user_id,
+            VerificationCode.purpose == purpose,
+            VerificationCode.used_at.is_(None),
+        )
+    ).all()
+    for c in old_codes:
+        c.used_at = now
+
+    raw_code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(
+        VerificationCode(
+            user_id=user_id,
+            purpose=purpose,
+            code_hash=_hash_code(raw_code),
+            expires_at=now + timedelta(minutes=CODE_TTL_MINUTES),
+        )
+    )
+    return raw_code
+
+
+def _verify_user_code(
+    db: Session, user_id: uuid.UUID, purpose: CodePurpose, raw_code: str
+) -> VerificationCode:
+    now = datetime.now(timezone.utc)
+    record = db.scalar(
+        select(VerificationCode)
+        .where(
+            VerificationCode.user_id == user_id,
+            VerificationCode.purpose == purpose,
+            VerificationCode.used_at.is_(None),
+        )
+        .order_by(VerificationCode.created_at.desc())
+    )
+
+    if not record or record.expires_at <= now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code is invalid or expired",
+        )
+
+    if record.attempts >= MAX_CODE_ATTEMPTS:
+        record.used_at = now
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed attempts. Please request a new code.",
+        )
+
+    if not hmac.compare_digest(record.code_hash, _hash_code(raw_code)):
+        record.attempts += 1
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid verification code",
+        )
+
+    record.used_at = now
+    return record
+
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register(
+    payload: RegisterRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     normalized_email = payload.email.strip().lower()
 
     existing = db.scalar(select(User).where(User.email == normalized_email))
@@ -43,16 +134,115 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         name=payload.name.strip(),
         password_hash=hash_password(payload.password),
         locale=payload.locale,
+        is_email_verified=False,
     )
     db.add(user)
+    db.flush()
+
+    raw_code = _create_verification_code(db, user.id, CodePurpose.EMAIL_VERIFY)
     db.commit()
     db.refresh(user)
+
+    background_tasks.add_task(
+        send_verification_code_email, user.email, user.name, raw_code, user.locale
+    )
 
     return AuthResponse(
         access_token=create_access_token(user.id),
         refresh_token=create_refresh_token(user.id),
         user=UserResponse.model_validate(user),
     )
+
+
+@router.post("/verify-email", response_model=UserResponse)
+def verify_email(
+    payload: VerifyEmailRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.is_email_verified:
+        return current_user
+
+    _verify_user_code(db, current_user.id, CodePurpose.EMAIL_VERIFY, payload.code)
+    current_user.is_email_verified = True
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/resend-verification")
+def resend_verification(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.is_email_verified:
+        return {"status": "already_verified"}
+
+    now = datetime.now(timezone.utc)
+    recent = db.scalar(
+        select(VerificationCode)
+        .where(
+            VerificationCode.user_id == current_user.id,
+            VerificationCode.purpose == CodePurpose.EMAIL_VERIFY,
+            VerificationCode.created_at > now - timedelta(seconds=RESEND_COOLDOWN_SECONDS),
+        )
+        .order_by(VerificationCode.created_at.desc())
+    )
+    if recent:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Please wait 60 seconds before requesting another code",
+        )
+
+    raw_code = _create_verification_code(db, current_user.id, CodePurpose.EMAIL_VERIFY)
+    db.commit()
+
+    background_tasks.add_task(
+        send_verification_code_email,
+        current_user.email,
+        current_user.name,
+        raw_code,
+        current_user.locale,
+    )
+    return {"status": "sent"}
+
+
+@router.post("/forgot-password")
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    normalized_email = payload.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == normalized_email))
+
+    # Zawsze zwracamy 200 OK, żeby nie zdradzać, czy dany email istnieje w bazie
+    if user:
+        raw_code = _create_verification_code(db, user.id, CodePurpose.PASSWORD_RESET)
+        db.commit()
+        background_tasks.add_task(
+            send_password_reset_email, user.email, user.name, raw_code, user.locale
+        )
+
+    return {"status": "ok"}
+
+
+@router.post("/reset-password")
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    normalized_email = payload.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid email or code",
+        )
+
+    _verify_user_code(db, user.id, CodePurpose.PASSWORD_RESET, payload.code)
+    user.password_hash = hash_password(payload.new_password)
+    user.is_email_verified = True
+    db.commit()
+    return {"status": "password_reset"}
 
 
 @router.post("/login", response_model=AuthResponse)

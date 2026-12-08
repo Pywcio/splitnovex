@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import get_verified_user
 from app.api.v1.groups import _build_invite_response
 from app.core.database import get_db
 from app.models.models import (
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/invitations", tags=["Invitations"])
 
 @router.get("/incoming", response_model=list[InvitationResponse])
 def list_incoming_invitations(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     now = datetime.now(timezone.utc)
@@ -60,7 +60,7 @@ def preview_invitation(token: str, db: Session = Depends(get_db)):
 @router.post("/{token}/accept")
 def accept_invitation(
     token: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     inv = db.scalar(select(Invitation).where(Invitation.token == token))
@@ -105,7 +105,7 @@ def accept_invitation(
 @router.post("/{token}/decline")
 def decline_invitation(
     token: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     inv = db.scalar(select(Invitation).where(Invitation.token == token))

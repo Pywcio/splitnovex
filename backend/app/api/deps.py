@@ -34,3 +34,13 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
+
+def get_verified_user(current_user: User = Depends(get_current_user)) -> User:
+    """Jak get_current_user, ale wymaga potwierdzonego adresu e-mail (403 w p.p.)."""
+    if not current_user.is_email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email address is not verified",
+        )
+    return current_user

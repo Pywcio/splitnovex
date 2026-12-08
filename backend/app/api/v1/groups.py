@@ -1,11 +1,11 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import get_verified_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.models import (
@@ -29,12 +29,40 @@ from app.schemas.groups import (
     GroupMemberResponse,
     InvitationResponse,
 )
+from app.services.email_service import frontend_link, send_group_invitation_email
 
 router = APIRouter(prefix="/groups", tags=["Groups"])
 
 
+def _invite_url(token: str) -> str:
+    return f"{settings.FRONTEND_URL.rstrip('/')}/invite/{token}"
+
+
+def _queue_invitation_emails(
+    db: Session,
+    background_tasks: BackgroundTasks,
+    invitations: list[Invitation],
+    inviter: User,
+    group_name: str,
+) -> None:
+    """Kolejkuje maile z zaproszeniem. Język: zaproszonego (jeśli ma konto), w p.p. zapraszającego."""
+    if not invitations:
+        return
+    emails = {inv.email for inv in invitations}
+    locales = dict(db.execute(select(User.email, User.locale).where(User.email.in_(emails))).all())
+    for inv in invitations:
+        locale = locales.get(inv.email, inviter.locale)
+        background_tasks.add_task(
+            send_group_invitation_email,
+            inv.email,
+            inviter.name,
+            group_name,
+            frontend_link(f"/invite/{inv.token}", locale),
+            locale,
+        )
+
+
 def _build_invite_response(inv: Invitation) -> InvitationResponse:
-    base_url = settings.FRONTEND_URL.rstrip("/")
     return InvitationResponse(
         id=inv.id,
         token=inv.token,
@@ -45,7 +73,7 @@ def _build_invite_response(inv: Invitation) -> InvitationResponse:
         group_name=inv.group.name if inv.group else None,
         inviter_name=inv.inviter.name,
         inviter_email=inv.inviter.email,
-        invite_url=f"{base_url}/invite/{inv.token}",
+        invite_url=_invite_url(inv.token),
         expires_at=inv.expires_at,
         created_at=inv.created_at,
     )
@@ -81,7 +109,7 @@ def _require_group_membership(
 
 @router.get("", response_model=list[GroupListItem])
 def list_my_groups(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     stmt = (
@@ -109,7 +137,8 @@ def list_my_groups(
 @router.post("", response_model=GroupDetailResponse, status_code=status.HTTP_201_CREATED)
 def create_group(
     payload: GroupCreateRequest,
-    current_user: User = Depends(get_current_user),
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     group = Group(
@@ -140,29 +169,32 @@ def create_group(
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
     seen_emails: set[str] = set()
 
+    new_invitations: list[Invitation] = []
+
     for raw_email in payload.invite_emails:
         email = raw_email.strip().lower()
         if email in existing_member_emails or email in seen_emails:
             continue
         seen_emails.add(email)
-        db.add(
-            Invitation(
-                email=email,
-                type=InvitationType.GROUP,
-                group_id=group.id,
-                inviter_id=current_user.id,
-                expires_at=expires_at,
-            )
+        inv = Invitation(
+            email=email,
+            type=InvitationType.GROUP,
+            group_id=group.id,
+            inviter_id=current_user.id,
+            expires_at=expires_at,
         )
+        db.add(inv)
+        new_invitations.append(inv)
 
     db.commit()
+    _queue_invitation_emails(db, background_tasks, new_invitations, current_user, group.name)
     return get_group_detail(group.id, current_user=current_user, db=db)
 
 
 @router.get("/{group_id}", response_model=GroupDetailResponse)
 def get_group_detail(
     group_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -209,7 +241,7 @@ def get_group_detail(
 def add_friend_to_group(
     group_id: uuid.UUID,
     payload: GroupAddMemberRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -241,7 +273,8 @@ def add_friend_to_group(
 def invite_email_to_group(
     group_id: uuid.UUID,
     payload: GroupInviteEmailRequest,
-    current_user: User = Depends(get_current_user),
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     _require_group_membership(db, group_id, current_user.id)
@@ -289,14 +322,14 @@ def invite_email_to_group(
         .options(joinedload(Invitation.inviter), joinedload(Invitation.group))
         .where(Invitation.id == inv.id)
     )
-    # W Etapie 4 tutaj podepniemy wysyłkę maila przez Resend!
+    _queue_invitation_emails(db, background_tasks, [inv_loaded], current_user, inv_loaded.group.name)
     return _build_invite_response(inv_loaded)
 
 
 @router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_group(
     group_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     membership = _require_group_membership(db, group_id, current_user.id)
@@ -309,4 +342,4 @@ def delete_group(
     group = db.get(Group, group_id)
     if group:
         db.delete(group)
-        db.commit()
+        db.commit()
