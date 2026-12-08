@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
+import { getMessages, getTranslations } from "next-intl/server";
 import { AuthProvider } from "@/context/auth-context";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
@@ -19,10 +19,15 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "SplitNoVEX",
-  description: "Precyzyjny podział rachunków w grupach.",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "brand" });
+  return { title: "SplitNoVEX", description: t("metaDescription") };
+}
 
 export default async function LocaleLayout({
   children,

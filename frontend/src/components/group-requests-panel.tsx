@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Undo2, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { GroupDetail, GroupRequestItem, RequestStatus } from "@/lib/types";
@@ -23,6 +23,7 @@ const STATUS_STYLE: Record<RequestStatus, string> = {
 
 export function GroupRequestsPanel({ group, currentUserId, onChanged }: GroupRequestsPanelProps) {
   const t = useTranslations("requests");
+  const locale = useLocale();
   const isAdmin = group.my_role === "ADMIN";
 
   const [items, setItems] = useState<GroupRequestItem[] | null>(null);
@@ -164,7 +165,7 @@ export function GroupRequestsPanel({ group, currentUserId, onChanged }: GroupReq
                   <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                     {t("byLine", {
                       name: mine ? t("you") : r.requester.name,
-                      date: new Date(r.created_at).toLocaleString(),
+                      date: new Date(r.created_at).toLocaleString(locale),
                     })}
                     {r.resolved_by && !pending && ` · ${t("resolvedBy", { name: r.resolved_by.name })}`}
                   </p>

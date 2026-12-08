@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Bell, LogOut, Users, Wallet } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { BrandMark } from "@/components/auth-shell";
+import { LocaleSwitcher } from "@/components/locale-switcher";
 import { useAuth } from "@/context/auth-context";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/api";
@@ -11,7 +12,8 @@ import { FriendsOverview, InvitationItem } from "@/lib/types";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const tNav = useTranslations("nav");
-  const { user, loading, logout } = useAuth();
+  const locale = useLocale();
+  const { user, loading, logout, updateLocale } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -27,6 +29,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       router.replace("/verify-email");
     }
   }, [loading, user, router]);
+
+  // Język interfejsu jest źródłem prawdy: jeśli w profilu zapisany jest inny
+  // (np. zmiana na innym urządzeniu), aktualizujemy go, by maile pasowały do UI.
+  useEffect(() => {
+    if (user && user.locale !== locale) updateLocale(locale).catch(() => {});
+  }, [user, locale, updateLocale]);
 
   useEffect(() => {
     if (!user?.is_email_verified) return;
@@ -107,6 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
+            <LocaleSwitcher />
             <span className="hidden text-xs text-[var(--text-secondary)] md:inline">
               {user.email}
             </span>

@@ -218,7 +218,7 @@ export function GroupSettingsPanel({
                     </p>
                     {memberIsAdmin && (
                       <span className="font-mono-num rounded border border-[var(--border-default)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
-                        ADMIN
+                        {t("roleAdmin")}
                       </span>
                     )}
                   </div>

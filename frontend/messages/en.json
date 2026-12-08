@@ -1,7 +1,11 @@
 {
   "brand": {
     "tagline": "Bill splitting, no guesswork.",
-    "description": "Split group bills with custom weights and instantly see who owes whom."
+    "description": "Split group bills with custom weights and instantly see who owes whom.",
+    "metaDescription": "Precise bill splitting for groups.",
+    "demoTitle": "Zakopane trip · Dinner",
+    "demoMeta": "Paid by: Michał · Split by weight",
+    "demoWeight": "weight {value}"
   },
   "auth": {
     "loginTitle": "Sign in to SplitNoVEX",
@@ -50,7 +54,8 @@
     "groups": "Groups",
     "friends": "Friends",
     "invites": "Invites",
-    "logout": "Log out"
+    "logout": "Log out",
+    "language": "Language"
   },
   "groups": {
     "title": "Your groups",
@@ -81,8 +86,7 @@
     "pendingInvites": "Pending invitations",
     "copyLink": "Copy link",
     "copied": "Copied",
-    "deleteGroup": "Delete group",
-    "deleteConfirm": "Are you sure you want to permanently delete this group?",
+    "roleAdmin": "ADMIN",
     "alreadyMember": "This user is already a group member.",
     "inviteAlreadySent": "A pending invitation already exists for this email.",
     "inviteCreated": "Invitation created. You can copy the link below.",
@@ -150,7 +154,6 @@
     "selectAll": "All",
     "selectedCount": "{selected} of {total} selected",
     "weightLabel": "Weight",
-    "sharePreview": "Share",
     "saveExpense": "Save expense",
     "cancel": "Cancel",
     "paidByShort": "Paid by: {name}",
@@ -162,7 +165,6 @@
     "yourBalance": "Your balance",
     "transfersTitle": "Who owes whom",
     "allSettled": "Everyone in this group is settled up.",
-    "owesTo": "pays",
     "markPaid": "Mark paid",
     "memberBalancesTitle": "Member balances",
     "colPerson": "Member",
@@ -178,6 +180,7 @@
     "errWeightInvalid": "Every selected person must have a weight greater than 0."
   },
   "groupSettings": {
+    "roleAdmin": "ADMIN",
     "infoSection": "Group details",
     "name": "Name",
     "description": "Description",

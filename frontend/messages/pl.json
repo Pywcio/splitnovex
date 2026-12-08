@@ -1,7 +1,11 @@
 {
   "brand": {
     "tagline": "Rozliczenia bez domysłów.",
-    "description": "Dziel rachunki w grupach, ustawiaj dokładne wagi i od razu sprawdzaj, kto komu ma przelać."
+    "description": "Dziel rachunki w grupach, ustawiaj dokładne wagi i od razu sprawdzaj, kto komu ma przelać.",
+    "metaDescription": "Precyzyjny podział rachunków w grupach.",
+    "demoTitle": "Wyjazd Zakopane · Kolacja",
+    "demoMeta": "Zapłacił: Michał · Podział wg wag",
+    "demoWeight": "waga {value}"
   },
   "auth": {
     "loginTitle": "Zaloguj się do SplitNoVEX",
@@ -50,7 +54,8 @@
     "groups": "Grupy",
     "friends": "Znajomi",
     "invites": "Zaproszenia",
-    "logout": "Wyloguj"
+    "logout": "Wyloguj",
+    "language": "Język"
   },
   "groups": {
     "title": "Twoje grupy",
@@ -81,8 +86,7 @@
     "pendingInvites": "Oczekujące zaproszenia",
     "copyLink": "Kopiuj link",
     "copied": "Skopiowano",
-    "deleteGroup": "Usuń grupę",
-    "deleteConfirm": "Czy na pewno chcesz usunąć tę grupę wraz ze wszystkimi danymi?",
+    "roleAdmin": "ADMIN",
     "alreadyMember": "Ta osoba należy już do grupy.",
     "inviteAlreadySent": "Aktywne zaproszenie na ten adres już istnieje.",
     "inviteCreated": "Zaproszenie utworzone. Możesz skopiować link poniżej.",
@@ -150,7 +154,6 @@
     "selectAll": "Wszyscy",
     "selectedCount": "Wybrano {selected} z {total}",
     "weightLabel": "Waga",
-    "sharePreview": "Udział",
     "saveExpense": "Zapisz wydatek",
     "cancel": "Anuluj",
     "paidByShort": "Zapłacił: {name}",
@@ -162,7 +165,6 @@
     "yourBalance": "Twój bilans",
     "transfersTitle": "Kto komu ma przelać",
     "allSettled": "Wszyscy w grupie są rozliczeni na zero.",
-    "owesTo": "przelewa do",
     "markPaid": "Oznacz spłatę",
     "memberBalancesTitle": "Bilans uczestników",
     "colPerson": "Osoba",
@@ -178,6 +180,7 @@
     "errWeightInvalid": "Każda wybrana osoba musi mieć wagę większą od 0."
   },
   "groupSettings": {
+    "roleAdmin": "ADMIN",
     "infoSection": "Informacje o grupie",
     "name": "Nazwa",
     "description": "Opis",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { LocaleSwitcher } from "@/components/locale-switcher";
 
 export function BrandMark() {
   return (
@@ -70,10 +71,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center justify-between border-b border-[var(--border-default)] px-4 py-3">
               <div>
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Wyjazd Zakopane · Kolacja
+                  {t("demoTitle")}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Zapłacił: Michał · Podział wg wag
+                  {t("demoMeta")}
                 </p>
               </div>
               <span className="font-mono-num text-sm font-medium text-[var(--text-primary)]">
@@ -85,7 +86,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                 <span className="text-[var(--text-secondary)]">Michał</span>
                 <div className="flex items-center gap-4">
                   <span className="font-mono-num text-[var(--text-muted)]">
-                    waga 1.5
+                    {t("demoWeight", { value: "1.5" })}
                   </span>
                   <span className="font-mono-num w-24 text-right text-[var(--positive)]">
                     +180,00 PLN
@@ -96,7 +97,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                 <span className="text-[var(--text-secondary)]">Karolina</span>
                 <div className="flex items-center gap-4">
                   <span className="font-mono-num text-[var(--text-muted)]">
-                    waga 1.0
+                    {t("demoWeight", { value: "1.0" })}
                   </span>
                   <span className="font-mono-num w-24 text-right text-[var(--negative)]">
                     -120,00 PLN
@@ -107,7 +108,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                 <span className="text-[var(--text-secondary)]">Tomek</span>
                 <div className="flex items-center gap-4">
                   <span className="font-mono-num text-[var(--text-muted)]">
-                    waga 0.5
+                    {t("demoWeight", { value: "0.5" })}
                   </span>
                   <span className="font-mono-num w-24 text-right text-[var(--negative)]">
                     -60,00 PLN
@@ -124,7 +125,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Prawy panel: formularz */}
-      <div className="flex flex-col justify-center px-6 py-12 sm:px-12">
+      <div className="relative flex flex-col justify-center px-6 py-12 sm:px-12">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <LocaleSwitcher />
+        </div>
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-8 lg:hidden">
             <BrandMark />

@@ -29,6 +29,7 @@ from app.schemas.auth import (
     ResetPasswordRequest,
     TokenResponse,
     UserResponse,
+    UserUpdateRequest,
     VerifyEmailRequest,
 )
 from app.services.email_service import (
@@ -285,4 +286,20 @@ def refresh_tokens(payload: RefreshRequest, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_me(
+    payload: UserUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Celowo get_current_user (nie get_verified_user): język można zmienić
+    # także na ekranie weryfikacji, żeby kolejny kod przyszedł w nowym języku.
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(current_user, field, value)
+    db.commit()
+    db.refresh(current_user)
     return current_user

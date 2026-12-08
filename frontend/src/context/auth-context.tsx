@@ -30,6 +30,7 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
   verifyEmail: (code: string) => Promise<void>;
   resendVerification: () => Promise<void>;
+  updateLocale: (locale: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -101,6 +102,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const updateLocale = useCallback(async (locale: string) => {
+    setUser(
+      await apiFetch<User>("/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify({ locale }),
+      })
+    );
+  }, []);
+
   const logout = useCallback(() => {
     clearTokens();
     setUser(null);
@@ -116,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUser,
         verifyEmail,
         resendVerification,
+        updateLocale,
       }}>
       {children}
     </AuthContext.Provider>
