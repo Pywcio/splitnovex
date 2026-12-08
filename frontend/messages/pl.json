@@ -23,7 +23,28 @@
     "signIn": "Zaloguj się",
     "invalidCredentials": "Nieprawidłowy adres e-mail lub hasło.",
     "emailTaken": "Konto z tym adresem e-mail już istnieje.",
-    "genericError": "Wystąpił błąd. Spróbuj ponownie."
+    "genericError": "Wystąpił błąd. Spróbuj ponownie.",
+    "forgotPasswordLink": "Nie pamiętasz hasła?",
+    "codeLabel": "Kod weryfikacyjny",
+    "codeInvalid": "Nieprawidłowy lub wygasły kod.",
+    "codeTooManyAttempts": "Zbyt wiele błędnych prób. Wyślij nowy kod.",
+    "codeResent": "Wysłaliśmy nowy kod. Sprawdź skrzynkę.",
+    "resendCode": "Wyślij kod ponownie",
+    "resendIn": "Wyślij ponownie za {seconds} s",
+    "verifyTitle": "Potwierdź adres e-mail",
+    "verifySubtitle": "Wpisz 6-cyfrowy kod, który wysłaliśmy na {email}.",
+    "verifyButton": "Potwierdź",
+    "useOtherAccount": "Użyj innego konta",
+    "forgotTitle": "Przywracanie hasła",
+    "forgotSubtitle": "Podaj adres e-mail konta, a wyślemy Ci 6-cyfrowy kod.",
+    "sendResetCode": "Wyślij kod",
+    "resetSubtitle": "Jeśli konto {email} istnieje, wysłaliśmy na nie kod. Wpisz go i ustaw nowe hasło.",
+    "newPassword": "Nowe hasło",
+    "resetButton": "Ustaw nowe hasło",
+    "changeEmail": "Zmień e-mail",
+    "backToLogin": "Wróć do logowania",
+    "resetDoneTitle": "Hasło zmienione",
+    "resetDoneSubtitle": "Możesz teraz zalogować się nowym hasłem."
   },
   "nav": {
     "groups": "Grupy",
@@ -100,7 +121,8 @@
     "registerToAccept": "Załóż konto i dołącz",
     "wrongEmail": "To zaproszenie zostało wysłane na adres {target}, a jesteś zalogowany jako {current}.",
     "notFound": "Nie znaleziono takiego zaproszenia.",
-    "inactive": "To zaproszenie wygasło lub zostało już wykorzystane."
+    "inactive": "To zaproszenie wygasło lub zostało już wykorzystane.",
+    "verifyToAccept": "Potwierdź e-mail, aby przyjąć zaproszenie"
   },
   "expenses": {
     "tabExpenses": "Wydatki",

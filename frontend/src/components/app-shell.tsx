@@ -19,13 +19,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [inviteCount, setInviteCount] = useState(0);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (loading) return;
+    if (!user) {
       router.replace("/login");
+    } else if (!user.is_email_verified) {
+      // Backend i tak odrzuci zapytania (403), więc od razu kierujemy na weryfikację
+      router.replace("/verify-email");
     }
   }, [loading, user, router]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user?.is_email_verified) return;
     apiFetch<FriendsOverview>("/friends")
       .then((data) => setFriendReqCount(data.incoming_requests.length))
       .catch(() => {});
@@ -34,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, [user, pathname]);
 
-  if (loading || !user) {
+  if (loading || !user || !user.is_email_verified) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
         <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--text-primary)]" />

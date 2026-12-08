@@ -88,6 +88,13 @@ export default function InviteLandingPage() {
                 {t("registerToAccept")}
               </Link>
             </div>
+          ) : !user.is_email_verified ? (
+            <Link
+              href="/verify-email"
+              className="flex h-10 w-full items-center justify-center rounded-md bg-[var(--accent-primary)] text-sm font-medium text-[var(--accent-primary-fg)] hover:opacity-90"
+            >
+              {t("verifyToAccept")}
+            </Link>
           ) : user.email !== invite.email ? (
             <div className="rounded-md border border-red-900/60 bg-red-950/40 p-3.5 text-xs text-red-400">
               {t("wrongEmail", { target: invite.email, current: user.email })}

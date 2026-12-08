@@ -5,6 +5,7 @@ export interface User {
   email: string;
   name: string;
   locale: string;
+  is_email_verified: boolean;
   created_at: string;
 }
 

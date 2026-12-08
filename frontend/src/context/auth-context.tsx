@@ -27,6 +27,9 @@ interface AuthContextValue {
     locale: string
   ) => Promise<void>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
+  verifyEmail: (code: string) => Promise<void>;
+  resendVerification: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -80,13 +83,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const refreshUser = useCallback(async () => {
+    setUser(await apiFetch<User>("/auth/me"));
+  }, []);
+
+  const verifyEmail = useCallback(async (code: string) => {
+    const updated = await apiFetch<User>("/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    });
+    setUser(updated);
+  }, []);
+
+  const resendVerification = useCallback(async () => {
+    await apiFetch<{ status: string }>("/auth/resend-verification", {
+      method: "POST",
+    });
+  }, []);
+
   const logout = useCallback(() => {
     clearTokens();
     setUser(null);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{
+        user,
+        loading,
+        login,
+        register,
+        logout,
+        refreshUser,
+        verifyEmail,
+        resendVerification,
+      }}>
       {children}
     </AuthContext.Provider>
   );

@@ -26,7 +26,7 @@ export default function RegisterPage() {
 
     try {
       await register(name, email, password, locale);
-      router.replace("/");
+      router.replace("/verify-email");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setError(t("emailTaken"));

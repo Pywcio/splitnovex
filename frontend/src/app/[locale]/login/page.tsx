@@ -75,12 +75,20 @@ export default function LoginPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="password"
-              className="block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              {t("password")}
-            </label>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="password"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {t("password")}
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+              >
+                {t("forgotPasswordLink")}
+              </Link>
+            </div>
             <input
               id="password"
               type="password"

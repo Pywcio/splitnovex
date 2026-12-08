@@ -23,7 +23,28 @@
     "signIn": "Sign in",
     "invalidCredentials": "Invalid email or password.",
     "emailTaken": "An account with this email already exists.",
-    "genericError": "Something went wrong. Please try again."
+    "genericError": "Something went wrong. Please try again.",
+    "forgotPasswordLink": "Forgot password?",
+    "codeLabel": "Verification code",
+    "codeInvalid": "Invalid or expired code.",
+    "codeTooManyAttempts": "Too many failed attempts. Request a new code.",
+    "codeResent": "We've sent a new code. Check your inbox.",
+    "resendCode": "Resend code",
+    "resendIn": "Resend in {seconds}s",
+    "verifyTitle": "Verify your email",
+    "verifySubtitle": "Enter the 6-digit code we sent to {email}.",
+    "verifyButton": "Verify",
+    "useOtherAccount": "Use another account",
+    "forgotTitle": "Reset password",
+    "forgotSubtitle": "Enter your account email and we'll send you a 6-digit code.",
+    "sendResetCode": "Send code",
+    "resetSubtitle": "If an account for {email} exists, we've sent it a code. Enter it and set a new password.",
+    "newPassword": "New password",
+    "resetButton": "Set new password",
+    "changeEmail": "Change email",
+    "backToLogin": "Back to sign in",
+    "resetDoneTitle": "Password changed",
+    "resetDoneSubtitle": "You can now sign in with your new password."
   },
   "nav": {
     "groups": "Groups",
@@ -100,7 +121,8 @@
     "registerToAccept": "Create account & join",
     "wrongEmail": "This invite is for {target}, but you are signed in as {current}.",
     "notFound": "Invitation not found.",
-    "inactive": "This invitation has expired or was already used."
+    "inactive": "This invitation has expired or was already used.",
+    "verifyToAccept": "Verify your email to accept the invitation"
   },
   "expenses": {
     "tabExpenses": "Expenses",
