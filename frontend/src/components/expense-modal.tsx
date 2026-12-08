@@ -24,6 +24,8 @@ interface ExpenseModalProps {
   onSaved: () => Promise<void>;
   /** Wywoływane, gdy zmiana trafiła do akceptacji admina (202) albo prośba już istnieje */
   onNotice?: (notice: RequestNotice) => void;
+  /** Zwykły członek w grupie, gdzie zmiany zatwierdza admin: zapis = wysłanie prośby */
+  needsApproval?: boolean;
 }
 
 export function ExpenseModal({
@@ -36,6 +38,7 @@ export function ExpenseModal({
   onClose,
   onSaved,
   onNotice,
+  needsApproval = false,
 }: ExpenseModalProps) {
   const t = useTranslations("expenses");
   const isEditing = Boolean(initialExpense);
@@ -257,7 +260,11 @@ export function ExpenseModal({
         {/* Nagłówek modala */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-5 py-4">
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            {isEditing ? t("editExpense") : t("newExpenseTitle")}
+            {needsApproval
+              ? t(isEditing ? "requestEditTitle" : "requestNewTitle")
+              : isEditing
+                ? t("editExpense")
+                : t("newExpenseTitle")}
           </h2>
           <button
             type="button"
@@ -484,6 +491,11 @@ export function ExpenseModal({
           </div>
 
           {/* Przyciski zapisu */}
+          {needsApproval && (
+            <p className="rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+              {t("requestModalHint")}
+            </p>
+          )}
           <div className="flex justify-end gap-2 border-t border-[var(--border-default)] pt-4">
             <button
               type="button"
@@ -497,7 +509,7 @@ export function ExpenseModal({
               disabled={submitting}
               className="h-9 cursor-pointer rounded-md bg-[var(--accent-primary)] px-4 text-xs font-medium text-[var(--accent-primary-fg)] hover:opacity-90 disabled:opacity-50"
             >
-              {t("saveExpense")}
+              {needsApproval ? t("sendRequest") : t("saveExpense")}
             </button>
           </div>
         </form>

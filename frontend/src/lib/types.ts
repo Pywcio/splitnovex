@@ -77,6 +77,24 @@ export type RequestType =
 
 export type RequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 
+/** Stan wydatku przed/po zmianie (backend: services/group_requests.py) */
+export interface ExpenseSnapshot {
+  title: string;
+  amount: number;
+  split_type: SplitType;
+  paid_by_id: string;
+  paid_by_name: string | null;
+  expense_date: string | null;
+  shares: {
+    user_id: string;
+    name: string | null;
+    weight: number;
+    owed_amount: number | null;
+  }[];
+  /** false = podział się nie sumuje (prośby nie da się wykonać) */
+  valid?: boolean;
+}
+
 /** Prośba członka o akceptację admina (patrz backend: app/api/v1/requests.py) */
 export interface GroupRequestItem {
   id: string;
@@ -97,6 +115,12 @@ export interface GroupRequestItem {
     to_name?: string;
     name?: string;
     email?: string;
+    /** Stan przed zmianą (dla oczekującej: bieżący; dla rozpatrzonej: z chwili decyzji) */
+    before?: ExpenseSnapshot | null;
+    /** Stan po zmianie (nowy lub edytowany wydatek) */
+    after?: ExpenseSnapshot;
+    /** Wydatek zmienił się od chwili wysłania prośby */
+    changed_since_request?: boolean;
   };
   created_at: string;
   resolved_at: string | null;

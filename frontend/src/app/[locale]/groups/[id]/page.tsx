@@ -141,7 +141,7 @@ export default function GroupDetailPage() {
   }
 
   async function handleDeleteExpense(expenseId: string) {
-    if (!window.confirm(tExp("deleteConfirm"))) return;
+    if (!window.confirm(tExp(expenseNeedsApproval ? "requestDeleteConfirm" : "deleteConfirm"))) return;
     try {
       const res = await apiFetch<unknown>(`/groups/${groupId}/expenses/${expenseId}`, {
         method: "DELETE",
@@ -181,6 +181,7 @@ export default function GroupDetailPage() {
   // Uprawnienia z ustawień grupy (backend i tak je wymusza, tu tylko ukrywamy przyciski)
   // Zwykły członek w grupie z włączoną flagą wysyła prośby zamiast wykonywać akcje od razu
   const inviteNeedsApproval = !isAdmin && group.only_admin_can_invite;
+  const expenseNeedsApproval = !isAdmin && group.only_admin_can_edit_expenses;
 
   // Przy edycji starego wydatku pokazujemy też osoby, które już opuściły grupę,
   // inaczej modal po cichu usunąłby je z podziału.
@@ -235,7 +236,7 @@ export default function GroupDetailPage() {
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3.5 text-xs font-medium text-[var(--accent-primary-fg)] hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-              {tExp("addExpense")}
+              {tExp(expenseNeedsApproval ? "requestExpense" : "addExpense")}
             </button>
           </div>
         </div>
@@ -272,6 +273,11 @@ export default function GroupDetailPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Lewa / główna kolumna: Zakładki Wydatki & Rozliczenia */}
         <div className="space-y-4 lg:col-span-2">
+          {expenseNeedsApproval && (
+            <p className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+              {tExp("approvalModeHint")}
+            </p>
+          )}
           {notice && (
             <RequestNoticeBanner
               notice={notice}
@@ -428,10 +434,12 @@ export default function GroupDetailPage() {
                               className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                             >
                               <SlidersHorizontal className="h-3 w-3" />
-                              {tExp("managePeople")}
+                              {tExp(expenseNeedsApproval ? "requestManagePeople" : "managePeople")}
                             </button>
                             <button
                               onClick={() => handleDeleteExpense(exp.id)}
+                              title={tExp(expenseNeedsApproval ? "requestDelete" : "deleteExpense")}
+                              aria-label={tExp(expenseNeedsApproval ? "requestDelete" : "deleteExpense")}
                               className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-[var(--border-default)] px-2 text-[11px] text-[var(--text-muted)] hover:border-red-900/60 hover:text-[var(--negative)]"
                             >
                               <Trash2 className="h-3 w-3" />
@@ -450,6 +458,7 @@ export default function GroupDetailPage() {
               balances={balances}
               onUpdated={loadData}
               onNotice={setNotice}
+              needsApproval={expenseNeedsApproval}
             />
           ) : activeTab === "requests" ? (
             <GroupRequestsPanel
@@ -526,7 +535,7 @@ export default function GroupDetailPage() {
                   className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--border-default)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:opacity-40"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
-                  {t("addFriendBtn")}
+                  {t(inviteNeedsApproval ? "requestAddFriendBtn" : "addFriendBtn")}
                 </button>
               </form>
             )}
@@ -551,7 +560,7 @@ export default function GroupDetailPage() {
                 className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-[var(--accent-primary)] text-xs font-medium text-[var(--accent-primary-fg)] hover:opacity-90"
               >
                 <Mail className="h-3.5 w-3.5" />
-                {t("inviteSendBtn")}
+                {t(inviteNeedsApproval ? "requestInviteBtn" : "inviteSendBtn")}
               </button>
               {inviteMsg && (
                 <p
@@ -617,6 +626,7 @@ export default function GroupDetailPage() {
           onClose={() => setModalOpen(false)}
           onSaved={loadData}
           onNotice={setNotice}
+          needsApproval={expenseNeedsApproval}
         />
       )}
     </AppShell>

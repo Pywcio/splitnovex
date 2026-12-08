@@ -335,6 +335,52 @@ def describe_request_text(request_type: str, d: dict, currency: str, locale: str
     return (en if locale == "en" else pl).get(request_type, request_type)
 
 
+_CHANGE_LABELS = {
+    "pl": {
+        "title": "Nazwa",
+        "amount": "Kwota",
+        "paid_by_name": "Zapłacił(a)",
+        "split_type": "Sposób podziału",
+        "expense_date": "Data",
+        "share": "Udział: {name}",
+        "none": "brak",
+        "split": {"EQUAL": "po równo", "WEIGHT": "wagi", "EXACT": "dokładne kwoty", "PERCENTAGE": "procenty"},
+    },
+    "en": {
+        "title": "Title",
+        "amount": "Amount",
+        "paid_by_name": "Paid by",
+        "split_type": "Split",
+        "expense_date": "Date",
+        "share": "Share: {name}",
+        "none": "none",
+        "split": {"EQUAL": "equally", "WEIGHT": "weights", "EXACT": "exact amounts", "PERCENTAGE": "percentages"},
+    },
+}
+
+
+def describe_changes_lines(changes: list[dict], currency: str, locale: str = "pl") -> list[str]:
+    """Zmiany wydatku jako linie „Pole: było → będzie” (do maila)."""
+    L = _CHANGE_LABELS["en" if locale == "en" else "pl"]
+
+    def fmt(field: str, value) -> str:
+        if value is None:
+            return L["none"]
+        if field in ("amount", "share"):
+            return _money(value, currency)
+        if field == "split_type":
+            return L["split"].get(value, value)
+        if field == "expense_date":
+            return str(value)[:10]
+        return str(value)
+
+    lines = []
+    for c in changes:
+        label = L["share"].format(name=c.get("name")) if c["field"] == "share" else L[c["field"]]
+        lines.append(f"{label}: {fmt(c['field'], c.get('before'))} → {fmt(c['field'], c.get('after'))}")
+    return lines
+
+
 def send_group_request_email(
     to_email: str,
     requester_name: str,
@@ -346,6 +392,7 @@ def send_group_request_email(
     locale: str = "pl",
 ) -> None:
     summary = describe_request_text(request_type, details, currency, locale)
+    change_lines = describe_changes_lines(details.get("changes") or [], currency, locale)
     req_h, grp_h, sum_h = html.escape(requester_name), html.escape(group_name), html.escape(summary)
     url = html.escape(requests_url, quote=True)
     if locale == "en":
@@ -356,7 +403,9 @@ def send_group_request_email(
             f"<strong>{sum_h}</strong>",
             "As a group admin you can approve or reject it on the Requests tab.",
         ]
-        p_text = [f"{requester_name} sent a request in the group {group_name}:", summary, p_html[2]]
+        if change_lines:
+            p_html.insert(2, "What changes:<br>" + "<br>".join("• " + html.escape(x) for x in change_lines))
+        p_text = [f"{requester_name} sent a request in the group {group_name}:", summary, *change_lines, p_html[-1]]
         label = "Review request"
         reason = "You received this email because you are an admin of this group in SplitNoVEX."
     else:
@@ -367,7 +416,9 @@ def send_group_request_email(
             f"<strong>{sum_h}</strong>",
             "Jako admin grupy możesz ją zatwierdzić lub odrzucić w zakładce Prośby.",
         ]
-        p_text = [f"{requester_name} wysłał(a) prośbę w grupie {group_name}:", summary, p_html[2]]
+        if change_lines:
+            p_html.insert(2, "Co się zmienia:<br>" + "<br>".join("• " + html.escape(x) for x in change_lines))
+        p_text = [f"{requester_name} wysłał(a) prośbę w grupie {group_name}:", summary, *change_lines, p_html[-1]]
         label = "Zobacz prośbę"
         reason = "Otrzymujesz tę wiadomość, bo jesteś adminem tej grupy w SplitNoVEX."
 

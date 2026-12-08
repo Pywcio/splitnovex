@@ -13,6 +13,8 @@ interface BalancesPanelProps {
   balances: GroupBalances;
   onUpdated: () => Promise<void>;
   onNotice?: (notice: RequestNotice) => void;
+  /** Spłaty członka trafiają do admina jako prośby */
+  needsApproval?: boolean;
 }
 
 export function BalancesPanel({
@@ -20,6 +22,7 @@ export function BalancesPanel({
   balances,
   onUpdated,
   onNotice,
+  needsApproval = false,
 }: BalancesPanelProps) {
   const t = useTranslations("expenses");
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -107,7 +110,7 @@ export function BalancesPanel({
                       className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-[var(--border-default)] bg-[var(--bg-subtle)] px-2.5 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
                     >
                       <Check className="h-3 w-3 text-[var(--positive)]" />
-                      {t("markPaid")}
+                      {t(needsApproval ? "requestMarkPaid" : "markPaid")}
                     </button>
                   </div>
                 </div>
@@ -201,7 +204,8 @@ export function BalancesPanel({
                   <button
                     onClick={() => handleUndoSettlement(s.id)}
                     disabled={busyKey === s.id}
-                    title={t("undoSettlement")}
+                    title={t(needsApproval ? "requestUndoSettlement" : "undoSettlement")}
+                    aria-label={t(needsApproval ? "requestUndoSettlement" : "undoSettlement")}
                     className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--negative)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

@@ -20,7 +20,7 @@ from app.schemas.expenses import ExpenseCreateRequest, SettlementCreateRequest
 from app.schemas.friends import FriendUser
 from app.schemas.groups import GroupRequestResponse
 from app.services import group_actions as actions
-from app.services.group_requests import describe_request
+from app.services.group_requests import describe_request, target_snapshot
 
 router = APIRouter(prefix="/groups/{group_id}/requests", tags=["Group requests"])
 
@@ -56,7 +56,13 @@ def _get_request(db: Session, group_id: uuid.UUID, request_id: uuid.UUID) -> Gro
     return req
 
 
-def _resolve(req: GroupRequest, new_status: RequestStatus, user: User) -> None:
+def _resolve(db: Session, req: GroupRequest, new_status: RequestStatus, user: User, snapshot=None) -> None:
+    # Zamrażamy stan obiektu z chwili decyzji, żeby historia pokazywała, co było przed zmianą.
+    # (Jeśli obiektu już nie ma, zostaje migawka z chwili wysłania prośby.)
+    if snapshot is None:
+        snapshot = target_snapshot(db, req.group_id, req.type, req.target_id)
+    if snapshot is not None:
+        req.before_snapshot = snapshot
     req.status = new_status
     req.resolved_at = datetime.now(timezone.utc)
     req.resolved_by_id = user.id
@@ -96,6 +102,8 @@ def approve_request(
     _require_admin(_require_group_membership(db, group_id, current_user.id))
     req = _get_request(db, group_id, request_id)
     p = req.payload or {}
+    # Stan sprzed zmiany trzeba złapać PRZED wykonaniem akcji
+    snapshot = target_snapshot(db, group_id, req.type, req.target_id)
 
     # Wykonujemy akcję tą samą logiką co zwykłe endpointy. Walidacja leci od nowa,
     # bo od wysłania prośby grupa mogła się zmienić (ktoś odszedł, wydatek usunięto...).
@@ -124,7 +132,7 @@ def approve_request(
             detail={"code": "REQUEST_NO_LONGER_VALID", "reason": exc.detail},
         )
 
-    _resolve(req, RequestStatus.APPROVED, current_user)
+    _resolve(db, req, RequestStatus.APPROVED, current_user, snapshot)
     db.commit()
     return _serialize(db, _get_request_any(db, req.id))
 
@@ -138,7 +146,7 @@ def reject_request(
 ):
     _require_admin(_require_group_membership(db, group_id, current_user.id))
     req = _get_request(db, group_id, request_id)
-    _resolve(req, RequestStatus.REJECTED, current_user)
+    _resolve(db, req, RequestStatus.REJECTED, current_user)
     db.commit()
     return _serialize(db, _get_request_any(db, req.id))
 
@@ -155,7 +163,7 @@ def cancel_request(
     req = _get_request(db, group_id, request_id)
     if req.requester_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your request")
-    _resolve(req, RequestStatus.CANCELLED, current_user)
+    _resolve(db, req, RequestStatus.CANCELLED, current_user)
     db.commit()
     return _serialize(db, _get_request_any(db, req.id))
 

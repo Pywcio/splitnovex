@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Undo2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { RequestExpenseDiff } from "@/components/request-expense-diff";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { GroupDetail, GroupRequestItem, RequestStatus } from "@/lib/types";
@@ -29,6 +30,15 @@ export function GroupRequestsPanel({ group, currentUserId, onChanged }: GroupReq
   const [items, setItems] = useState<GroupRequestItem[] | null>(null);
   const [onlyPending, setOnlyPending] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Szczegóły rozpatrzonych próśb domyślnie zwinięte; oczekujące zawsze rozwinięte
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const toggle = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -148,8 +158,11 @@ export function GroupRequestsPanel({ group, currentUserId, onChanged }: GroupReq
           {items.map((r) => {
             const pending = r.status === "PENDING";
             const mine = r.requester.id === currentUserId;
+            const isExpense = r.type.startsWith("EXPENSE_");
+            const hasDiff = isExpense && !r.details.missing && Boolean(r.details.before || r.details.after);
+            const open = pending || expanded.has(r.id);
             return (
-              <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div key={r.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
@@ -162,6 +175,26 @@ export function GroupRequestsPanel({ group, currentUserId, onChanged }: GroupReq
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[var(--text-primary)]">{describe(r)}</p>
+                  {hasDiff && !pending && (
+                    <button
+                      type="button"
+                      onClick={() => toggle(r.id)}
+                      className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                      {open ? t("hideDetails") : t("showDetails")}
+                    </button>
+                  )}
+                  {hasDiff && open && (
+                    <RequestExpenseDiff
+                      before={r.type === "EXPENSE_CREATE" ? null : r.details.before}
+                      after={r.type === "EXPENSE_DELETE" ? null : r.details.after}
+                      currency={group.currency}
+                      requesterId={r.requester.id}
+                      requesterName={r.requester.name}
+                      changedSinceRequest={pending && r.details.changed_since_request}
+                    />
+                  )}
                   <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                     {t("byLine", {
                       name: mine ? t("you") : r.requester.name,

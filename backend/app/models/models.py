@@ -231,6 +231,9 @@ class GroupRequest(Base):
     target_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     # Dane akcji, np. treść wydatku albo e-mail zapraszanej osoby
     payload: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # Stan wydatku/spłaty przed zmianą: zapisany przy tworzeniu prośby i nadpisany
+    # w chwili decyzji admina — dzięki temu historia pokazuje, co dokładnie zmieniono.
+    before_snapshot: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     resolved_by_id: Mapped[uuid.UUID | None] = mapped_column(
