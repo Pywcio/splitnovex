@@ -55,7 +55,9 @@
     "friends": "Friends",
     "invites": "Invites",
     "logout": "Log out",
-    "language": "Language"
+    "language": "Language",
+    "themeLight": "Switch to light theme",
+    "themeDark": "Switch to dark theme"
   },
   "groups": {
     "title": "Your groups",

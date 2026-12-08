@@ -117,7 +117,7 @@ export function RequestExpenseDiff({
   const requesterDelta = people.find((p) => p.id === requesterId)?.delta ?? 0;
 
   const rowCls = (changed: boolean) =>
-    changed ? "bg-amber-500/10" : "text-[var(--text-muted)]";
+    changed ? "bg-[var(--warning-bg)]" : "text-[var(--text-muted)]";
 
   return (
     <div className="mt-2 space-y-2.5">
@@ -240,8 +240,8 @@ export function RequestExpenseDiff({
 
 function Warning({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-start gap-1.5 rounded border border-amber-600/50 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
-      <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-amber-500" />
+    <p className="flex items-start gap-1.5 rounded border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
+      <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
       <span>{children}</span>
     </p>
   );

@@ -5,6 +5,7 @@ import { Bell, LogOut, Users, Wallet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandMark } from "@/components/auth-shell";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/context/auth-context";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/api";
@@ -116,6 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-3">
             <LocaleSwitcher />
+            <ThemeToggle />
             <span className="hidden text-xs text-[var(--text-secondary)] md:inline">
               {user.email}
             </span>

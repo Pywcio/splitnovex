@@ -440,7 +440,7 @@ export default function GroupDetailPage() {
                               onClick={() => handleDeleteExpense(exp.id)}
                               title={tExp(expenseNeedsApproval ? "requestDelete" : "deleteExpense")}
                               aria-label={tExp(expenseNeedsApproval ? "requestDelete" : "deleteExpense")}
-                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-[var(--border-default)] px-2 text-[11px] text-[var(--text-muted)] hover:border-red-900/60 hover:text-[var(--negative)]"
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-[var(--border-default)] px-2 text-[11px] text-[var(--text-muted)] hover:border-[var(--negative-border)] hover:text-[var(--negative)]"
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>

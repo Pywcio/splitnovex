@@ -2,6 +2,7 @@
 
 :root,
 .dark {
+  color-scheme: dark;
   --bg-canvas: #09090b;
   --bg-surface: #111113;
   --bg-subtle: #18181b;
@@ -13,23 +14,47 @@
   --accent-primary: #fafafa;
   --accent-primary-fg: #09090b;
   --positive: #22c55e;
+  --positive-border: rgb(20 83 45 / 0.6);
   --negative: #ef4444;
+  --negative-text: #f87171;
+  --negative-bg: rgb(69 10 10 / 0.4);
+  --negative-border: rgb(127 29 29 / 0.6);
+  --warning: #f59e0b;
+  --warning-bg: rgb(245 158 11 / 0.1);
+  --warning-border: rgb(217 119 6 / 0.5);
+  --overlay: rgb(0 0 0 / 0.75);
+  --selection-bg: #27272a;
+  --selection-fg: #f4f4f5;
 }
 
-/* Szkielet trybu jasnego – dopracujemy w Etapie 6 */
+/*
+ * Tryb jasny. Kolory statusów są ciemniejsze niż w trybie ciemnym, bo na białym tle
+ * #22c55e czy #f59e0b mają za mały kontrast (WCAG AA wymaga 4.5:1 dla tekstu).
+ */
 .light {
-  --bg-canvas: #fafafa;
+  color-scheme: light;
+  --bg-canvas: #f4f4f5;
   --bg-surface: #ffffff;
   --bg-subtle: #f4f4f5;
   --border-default: #e4e4e7;
-  --border-strong: #d4d4d8;
+  --border-strong: #a1a1aa;
   --text-primary: #09090b;
   --text-secondary: #52525b;
-  --text-muted: #71717a;
-  --accent-primary: #09090b;
+  --text-muted: #6b6b74;
+  --accent-primary: #18181b;
   --accent-primary-fg: #fafafa;
-  --positive: #16a34a;
-  --negative: #dc2626;
+  --positive: #15803d;
+  --positive-border: rgb(21 128 61 / 0.4);
+  --negative: #b91c1c;
+  --negative-text: #b91c1c;
+  --negative-bg: rgb(254 226 226 / 0.7);
+  --negative-border: rgb(185 28 28 / 0.35);
+  --warning: #b45309;
+  --warning-bg: rgb(254 243 199 / 0.7);
+  --warning-border: rgb(217 119 6 / 0.45);
+  --overlay: rgb(9 9 11 / 0.45);
+  --selection-bg: #e4e4e7;
+  --selection-fg: #09090b;
 }
 
 * {

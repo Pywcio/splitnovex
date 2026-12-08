@@ -3,6 +3,7 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
+import { themeInitScript } from "@/lib/theme";
 import { AuthProvider } from "@/context/auth-context";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
@@ -44,11 +45,17 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
+    // suppressHydrationWarning: skrypt motywu zmienia klasę <html> przed hydratacją,
+    // więc różnica serwer/klient jest celowa (dotyczy tylko atrybutów tego elementu)
     <html
       lang={locale}
       className={`dark ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
     >
-      <body className="min-h-screen antialiased selection:bg-zinc-800 selection:text-zinc-100">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-screen antialiased selection:bg-[var(--selection-bg)] selection:text-[var(--selection-fg)]">
         <NextIntlClientProvider messages={messages}>
           <AuthProvider>{children}</AuthProvider>
         </NextIntlClientProvider>

@@ -17,8 +17,8 @@ interface GroupRequestsPanelProps {
 
 const STATUS_STYLE: Record<RequestStatus, string> = {
   PENDING: "border-[var(--border-strong)] text-[var(--text-primary)]",
-  APPROVED: "border-green-900/60 text-[var(--positive)]",
-  REJECTED: "border-red-900/60 text-[var(--negative)]",
+  APPROVED: "border-[var(--positive-border)] text-[var(--positive)]",
+  REJECTED: "border-[var(--negative-border)] text-[var(--negative)]",
   CANCELLED: "border-[var(--border-default)] text-[var(--text-muted)]",
 };
 
@@ -221,7 +221,7 @@ export function GroupRequestsPanel({ group, currentUserId, onChanged }: GroupReq
                           type="button"
                           disabled={busyId === r.id}
                           onClick={() => act(r, "reject")}
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-[var(--border-default)] px-2.5 text-[11px] text-[var(--text-secondary)] hover:border-red-900/60 hover:text-[var(--negative)] disabled:opacity-50"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-[var(--border-default)] px-2.5 text-[11px] text-[var(--text-secondary)] hover:border-[var(--negative-border)] hover:text-[var(--negative)] disabled:opacity-50"
                         >
                           <X className="h-3 w-3" />
                           {t("reject")}

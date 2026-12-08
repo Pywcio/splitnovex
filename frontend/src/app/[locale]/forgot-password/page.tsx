@@ -112,7 +112,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         {error && (
-          <div className="rounded-md border border-red-900/60 bg-red-950/40 px-3 py-2.5 text-xs text-red-400">
+          <div className="rounded-md border border-[var(--negative-border)] bg-[var(--negative-bg)] px-3 py-2.5 text-xs text-[var(--negative-text)]">
             {error}
           </div>
         )}

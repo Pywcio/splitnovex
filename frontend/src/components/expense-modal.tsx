@@ -255,7 +255,7 @@ export function ExpenseModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--overlay)] p-0 sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-[var(--border-default)] bg-[var(--bg-surface)] sm:rounded-lg">
         {/* Nagłówek modala */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-5 py-4">
@@ -277,7 +277,7 @@ export function ExpenseModal({
 
         <form onSubmit={handleSubmit} className="space-y-5 p-5">
           {error && (
-            <div className="rounded-md border border-red-900/60 bg-red-950/40 px-3 py-2.5 text-xs text-red-400">
+            <div className="rounded-md border border-[var(--negative-border)] bg-[var(--negative-bg)] px-3 py-2.5 text-xs text-[var(--negative-text)]">
               {error}
             </div>
           )}

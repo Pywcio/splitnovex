@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function BrandMark() {
   return (
@@ -126,8 +127,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
       {/* Prawy panel: formularz */}
       <div className="relative flex flex-col justify-center px-6 py-12 sm:px-12">
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+        <div className="absolute top-4 right-4 flex items-center gap-2 sm:top-6 sm:right-6">
           <LocaleSwitcher />
+          <ThemeToggle />
         </div>
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-8 lg:hidden">

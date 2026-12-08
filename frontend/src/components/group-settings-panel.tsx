@@ -271,7 +271,7 @@ export function GroupSettingsPanel({
                           apiFetch(`/groups/${group.id}/members/${m.user.id}`, { method: "DELETE" })
                         );
                       }}
-                      className="inline-flex h-7 cursor-pointer items-center rounded border border-[var(--border-default)] px-2 text-[var(--text-muted)] hover:border-red-900/60 hover:text-[var(--negative)] disabled:opacity-50"
+                      className="inline-flex h-7 cursor-pointer items-center rounded border border-[var(--border-default)] px-2 text-[var(--text-muted)] hover:border-[var(--negative-border)] hover:text-[var(--negative)] disabled:opacity-50"
                     >
                       <UserMinus className="h-3 w-3" />
                     </button>
@@ -286,13 +286,13 @@ export function GroupSettingsPanel({
       </section>
 
       {/* Strefa zagrożenia */}
-      <section className="rounded-lg border border-red-900/40 bg-[var(--bg-surface)] p-4">
+      <section className="rounded-lg border border-[var(--negative-border)] bg-[var(--bg-surface)] p-4">
         <h2 className={headingClass}>{t("dangerSection")}</h2>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={handleLeave}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-default)] px-3 text-xs text-[var(--text-primary)] hover:border-red-900/60 hover:text-[var(--negative)]"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-default)] px-3 text-xs text-[var(--text-primary)] hover:border-[var(--negative-border)] hover:text-[var(--negative)]"
           >
             <LogOut className="h-3.5 w-3.5" />
             {t("leaveGroup")}
@@ -301,7 +301,7 @@ export function GroupSettingsPanel({
             <button
               type="button"
               onClick={handleDeleteGroup}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-red-900/60 px-3 text-xs text-[var(--negative)] hover:bg-red-950/30"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--negative-border)] px-3 text-xs text-[var(--negative)] hover:bg-[var(--negative-bg)]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {t("deleteGroup")}

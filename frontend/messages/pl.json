@@ -55,7 +55,9 @@
     "friends": "Znajomi",
     "invites": "Zaproszenia",
     "logout": "Wyloguj",
-    "language": "Język"
+    "language": "Język",
+    "themeLight": "Włącz jasny motyw",
+    "themeDark": "Włącz ciemny motyw"
   },
   "groups": {
     "title": "Twoje grupy",

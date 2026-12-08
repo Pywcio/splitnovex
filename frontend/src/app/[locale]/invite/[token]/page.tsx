@@ -42,7 +42,7 @@ export default function InviteLandingPage() {
   return (
     <AuthShell>
       {error ? (
-        <div className="rounded-md border border-red-900/60 bg-red-950/40 p-4 text-sm text-red-400">
+        <div className="rounded-md border border-[var(--negative-border)] bg-[var(--negative-bg)] p-4 text-sm text-[var(--negative-text)]">
           {error}
         </div>
       ) : !invite || authLoading ? (
@@ -96,7 +96,7 @@ export default function InviteLandingPage() {
               {t("verifyToAccept")}
             </Link>
           ) : user.email !== invite.email ? (
-            <div className="rounded-md border border-red-900/60 bg-red-950/40 p-3.5 text-xs text-red-400">
+            <div className="rounded-md border border-[var(--negative-border)] bg-[var(--negative-bg)] p-3.5 text-xs text-[var(--negative-text)]">
               {t("wrongEmail", { target: invite.email, current: user.email })}
             </div>
           ) : (
