@@ -58,3 +58,52 @@ export interface GroupDetail {
   members: GroupMember[];
   pending_invitations: InvitationItem[];
 }
+
+export type SplitType = "EQUAL" | "WEIGHT" | "EXACT" | "PERCENTAGE";
+
+export interface ExpenseShareItem {
+  user: FriendUser;
+  weight: number;
+  owed_amount: number;
+}
+
+export interface ExpenseItem {
+  id: string;
+  group_id: string;
+  title: string;
+  amount: number;
+  split_type: SplitType;
+  paid_by: FriendUser;
+  expense_date: string;
+  created_at: string;
+  shares: ExpenseShareItem[];
+}
+
+export interface UserBalanceItem {
+  user: FriendUser;
+  paid_total: number;
+  owed_total: number;
+  net_balance: number;
+}
+
+export interface SuggestedTransfer {
+  from_user: FriendUser;
+  to_user: FriendUser;
+  amount: number;
+}
+
+export interface SettlementItem {
+  id: string;
+  from_user: FriendUser;
+  to_user: FriendUser;
+  amount: number;
+  created_at: string;
+}
+
+export interface GroupBalances {
+  currency: string;
+  total_expenses: number;
+  balances: UserBalanceItem[];
+  transfers: SuggestedTransfer[];
+  settlements: SettlementItem[];
+}
