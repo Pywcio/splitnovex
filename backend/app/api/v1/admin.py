@@ -33,7 +33,11 @@ from app.schemas.admin import (
     AdminUserList,
 )
 from app.services.balances import user_net_balance
-from app.services.email_service import send_admin_message_email, send_password_change_required_email
+from app.services.email_service import (
+    send_admin_message_email,
+    send_password_change_required_email,
+    send_verification_code_email,
+)
 
 router = APIRouter(
     prefix="/admin",
@@ -213,6 +217,43 @@ def cancel_password_change(user_id: uuid.UUID, admin: User = Depends(get_superad
     user.must_change_password = False
     db.commit()
     audit.info("%s CANCEL_PASSWORD_CHANGE %s", admin.email, user.email)
+    return _user_item(db, user)
+
+
+@router.post("/users/{user_id}/force-email-verification", response_model=AdminUserItem)
+def force_email_verification(
+    user_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    admin: User = Depends(get_superadmin),
+    db: Session = Depends(get_db),
+):
+    """
+    Cofa potwierdzenie adresu e-mail i wysyła nowy kod. Sesja zostaje (żeby dało się
+    wpisać kod), ale wszystkie dane są niedostępne (get_verified_user → 403), a frontend
+    od razu kieruje na ekran weryfikacji. Logowanie przez Google też potwierdza adres,
+    bo Google sam gwarantuje, że e-mail należy do tej osoby.
+    """
+    user = _get_user(db, user_id)
+    _protect_superadmin(user)
+    if user.deleted_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "ACCOUNT_DELETED"})
+    user.is_email_verified = False
+    raw_code = _create_verification_code(db, user.id, CodePurpose.EMAIL_VERIFY)
+    db.commit()
+    background_tasks.add_task(send_verification_code_email, user.email, user.name, raw_code, user.locale)
+    audit.info("%s FORCE_EMAIL_VERIFICATION %s", admin.email, user.email)
+    return _user_item(db, user)
+
+
+@router.post("/users/{user_id}/mark-email-verified", response_model=AdminUserItem)
+def mark_email_verified(user_id: uuid.UUID, admin: User = Depends(get_superadmin), db: Session = Depends(get_db)):
+    """Ręczne potwierdzenie adresu (np. anulowanie wymuszonej weryfikacji, problem z dostarczeniem maila)."""
+    user = _get_user(db, user_id)
+    if user.deleted_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "ACCOUNT_DELETED"})
+    user.is_email_verified = True
+    db.commit()
+    audit.info("%s MARK_EMAIL_VERIFIED %s", admin.email, user.email)
     return _user_item(db, user)
 
 

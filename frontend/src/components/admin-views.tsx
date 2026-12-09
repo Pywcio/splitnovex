@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Ban, Check, ChevronRight, KeyRound, Mail, Pencil, Search, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Unlock, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronRight, KeyRound, Mail, MailCheck, MailWarning, Pencil, Search, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Unlock, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Toggle } from "@/components/toggle";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -348,6 +348,21 @@ export function AdminUserView({
                     <KeyRound className="h-3.5 w-3.5" /> {t("forcePasswordChange")}
                   </button>
                 )}
+                {!user.is_deleted &&
+                  (user.is_email_verified ? (
+                    <button type="button" disabled={busy} onClick={() => action("force-email-verification", "confirmForceVerify", "okForcedVerify")} className={btn}>
+                      <MailWarning className="h-3.5 w-3.5" /> {t("forceEmailVerification")}
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" disabled={busy} onClick={() => action("force-email-verification", null, "okResentVerify")} className={btn}>
+                        <MailWarning className="h-3.5 w-3.5" /> {t("resendVerification")}
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => action("mark-email-verified", "confirmMarkVerified", "okMarkedVerified")} className={btn}>
+                        <MailCheck className="h-3.5 w-3.5" /> {t("markEmailVerified")}
+                      </button>
+                    </>
+                  ))}
                 <button type="button" disabled={busy} onClick={() => setMailOpen((v) => !v)} className={btn}>
                   <Mail className="h-3.5 w-3.5" /> {t("sendEmail")}
                 </button>
