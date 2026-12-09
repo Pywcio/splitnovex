@@ -352,6 +352,17 @@
     "errSuperadmin": "This action can't be performed on the main admin's account.",
     "errBalance": "This person's balance in the group isn't zero — it has to be settled first.",
     "errLastMember": "This is the group's last member — they can't be removed.",
+    "permissionsTitle": "Group permissions",
+    "permInvite": "Invitations require admin approval",
+    "permInviteDesc": "Members can suggest new people and a group admin approves them.",
+    "permEdit": "Changes require admin approval",
+    "permEditDesc": "New expenses, edits, deletions and payments from members go to a group admin as requests.",
+    "makeAdmin": "Make admin",
+    "revokeAdmin": "Revoke admin",
+    "confirmMakeAdmin": "Make {name} an admin of the group “{group}”?",
+    "confirmRevokeAdmin": "Revoke {name}'s admin role in the group “{group}”?",
+    "roleHint": "A group must always have at least one admin.",
+    "errLastAdmin": "This is the group's only admin — make someone else admin first.",
     "errGeneric": "Something went wrong. Please try again."
   }
 }

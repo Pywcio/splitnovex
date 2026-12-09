@@ -21,6 +21,7 @@ from app.api.v1.auth import _create_verification_code
 from app.api.v1.groups import _require_settled
 from app.core.database import get_db
 from app.models.models import CodePurpose, Expense, Group, GroupMember, GroupRole, User
+from app.schemas.groups import GroupMemberRoleUpdateRequest, GroupSettingsUpdateRequest
 from app.schemas.admin import (
     AdminEmailRequest,
     AdminGroupDetail,
@@ -238,15 +239,70 @@ def _group_detail(db: Session, group: Group) -> AdminGroupDetail:
         currency=group.currency,
         created_at=group.created_at,
         expenses_count=int(db.scalar(select(func.count(Expense.id)).where(Expense.group_id == group.id)) or 0),
+        only_admin_can_invite=group.only_admin_can_invite,
+        only_admin_can_edit_expenses=group.only_admin_can_edit_expenses,
         members=members,
     )
 
 
-@router.get("/groups/{group_id}", response_model=AdminGroupDetail)
-def get_group(group_id: uuid.UUID, admin: User = Depends(get_superadmin), db: Session = Depends(get_db)):
+def _get_group(db: Session, group_id: uuid.UUID) -> Group:
     group = db.get(Group, group_id)
     if not group:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
+    return group
+
+
+@router.get("/groups/{group_id}", response_model=AdminGroupDetail)
+def get_group(group_id: uuid.UUID, admin: User = Depends(get_superadmin), db: Session = Depends(get_db)):
+    return _group_detail(db, _get_group(db, group_id))
+
+
+@router.patch("/groups/{group_id}/settings", response_model=AdminGroupDetail)
+def update_group_settings(
+    group_id: uuid.UUID,
+    payload: GroupSettingsUpdateRequest,
+    admin: User = Depends(get_superadmin),
+    db: Session = Depends(get_db),
+):
+    """Uprawnienia grupy (i ew. nazwa/opis) — to samo, co może admin grupy w Ustawieniach."""
+    group = _get_group(db, group_id)
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        if value is None:
+            continue
+        setattr(group, field, value.strip() if isinstance(value, str) else value)
+    db.commit()
+    audit.info("%s GROUP_SETTINGS group %s %s", admin.email, group_id, changes)
+    return _group_detail(db, group)
+
+
+@router.patch("/groups/{group_id}/members/{user_id}", response_model=AdminGroupDetail)
+def set_member_role(
+    group_id: uuid.UUID,
+    user_id: uuid.UUID,
+    payload: GroupMemberRoleUpdateRequest,
+    admin: User = Depends(get_superadmin),
+    db: Session = Depends(get_db),
+):
+    """Nadanie/odebranie roli admina grupy. Grupa musi zachować co najmniej jednego admina."""
+    group = _get_group(db, group_id)
+    membership = db.scalar(
+        select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user_id)
+    )
+    if not membership:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
+    if membership.role == GroupRole.ADMIN and payload.role != GroupRole.ADMIN:
+        admins = db.scalar(
+            select(func.count(GroupMember.id)).where(
+                GroupMember.group_id == group_id, GroupMember.role == GroupRole.ADMIN
+            )
+        )
+        if (admins or 0) <= 1:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "LAST_ADMIN"})
+    old = membership.role
+    membership.role = payload.role
+    db.commit()
+    audit.info("%s SET_ROLE %s in group %s: %s -> %s", admin.email, user_id, group_id, old.value, payload.role.value)
     return _group_detail(db, group)
 
 

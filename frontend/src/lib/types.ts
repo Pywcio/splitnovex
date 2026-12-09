@@ -212,6 +212,8 @@ export interface AdminGroupDetail {
   currency: string;
   created_at: string;
   expenses_count: number;
+  only_admin_can_invite: boolean;
+  only_admin_can_edit_expenses: boolean;
   members: {
     id: string;
     email: string;

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Ban, ChevronRight, KeyRound, Mail, Search, ShieldCheck, Trash2, Unlock } from "lucide-react";
+import { ArrowLeft, Ban, ChevronRight, KeyRound, Mail, Search, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Unlock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { Toggle } from "@/components/toggle";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { AdminGroupDetail, AdminUserDetail, AdminUserItem, AdminUserList } from "@/lib/types";
@@ -38,6 +39,7 @@ function errorText(t: ReturnType<typeof useTranslations>, err: unknown): string 
     if (err.code === "TARGET_IS_SUPERADMIN") return t("errSuperadmin");
     if (err.code === "BALANCE_NOT_SETTLED") return t("errBalance");
     if (err.code === "LAST_MEMBER") return t("errLastMember");
+    if (err.code === "LAST_ADMIN") return t("errLastAdmin");
   }
   return t("errGeneric");
 }
@@ -366,17 +368,39 @@ export function AdminGroupView({
       .catch(() => setError(t("errGeneric")));
   }, [groupId, t]);
 
-  async function remove(m: AdminGroupDetail["members"][number]) {
-    if (!group || !window.confirm(t("confirmRemove", { name: m.name, group: group.name }))) return;
-    setBusyId(m.id);
+  /** Wspólna obsługa zmian w grupie: blokada przycisku, błąd, odświeżenie widoku */
+  async function mutate(key: string, path: string, method: "PATCH" | "DELETE", body?: object) {
+    setBusyId(key);
     setError(null);
     try {
-      setGroup(await apiFetch<AdminGroupDetail>(`/admin/groups/${groupId}/members/${m.id}`, { method: "DELETE" }));
+      setGroup(
+        await apiFetch<AdminGroupDetail>(`/admin/groups/${groupId}${path}`, {
+          method,
+          body: body ? JSON.stringify(body) : undefined,
+        })
+      );
     } catch (err) {
       setError(errorText(t, err));
     } finally {
       setBusyId(null);
     }
+  }
+
+  function toggleRole(m: AdminGroupDetail["members"][number]) {
+    if (!group) return;
+    const makeAdmin = m.role !== "ADMIN";
+    const key = makeAdmin ? "confirmMakeAdmin" : "confirmRevokeAdmin";
+    if (!window.confirm(t(key, { name: m.name, group: group.name }))) return;
+    mutate(`role-${m.id}`, `/members/${m.id}`, "PATCH", { role: makeAdmin ? "ADMIN" : "MEMBER" });
+  }
+
+  function setFlag(field: "only_admin_can_invite" | "only_admin_can_edit_expenses", value: boolean) {
+    mutate(`flag-${field}`, "/settings", "PATCH", { [field]: value });
+  }
+
+  async function remove(m: AdminGroupDetail["members"][number]) {
+    if (!group || !window.confirm(t("confirmRemove", { name: m.name, group: group.name }))) return;
+    await mutate(`remove-${m.id}`, `/members/${m.id}`, "DELETE");
   }
 
   return (
@@ -404,8 +428,32 @@ export function AdminGroupView({
               {new Date(group.created_at).toLocaleDateString(locale)}
             </p>
           </div>
+          <div className="space-y-3 border-b border-[var(--border-default)] px-4 py-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              {t("permissionsTitle")}
+            </h3>
+            {(
+              [
+                ["only_admin_can_invite", "permInvite", "permInviteDesc"],
+                ["only_admin_can_edit_expenses", "permEdit", "permEditDesc"],
+              ] as const
+            ).map(([field, label, desc]) => (
+              <div key={field} className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-medium text-[var(--text-primary)]">{t(label)}</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">{t(desc)}</p>
+                </div>
+                <Toggle
+                  checked={group[field]}
+                  disabled={busyId === `flag-${field}`}
+                  onChange={(v) => setFlag(field, v)}
+                  label={t(label)}
+                />
+              </div>
+            ))}
+          </div>
           <p className="border-b border-[var(--border-default)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
-            {t("removeHint")}
+            {t("removeHint")} {t("roleHint")}
           </p>
           <div className="divide-y divide-[var(--border-default)]">
             {group.members.map((m) => (
@@ -426,9 +474,9 @@ export function AdminGroupView({
                   </p>
                   <p className="truncate text-[11px] text-[var(--text-muted)]">{m.email}</p>
                 </button>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 items-center gap-2">
                   <span
-                    className={`font-mono-num text-xs ${
+                    className={`font-mono-num mr-1 text-xs ${
                       m.balance > 0 ? "text-[var(--positive)]" : m.balance < 0 ? "text-[var(--negative)]" : "text-[var(--text-muted)]"
                     }`}
                   >
@@ -436,8 +484,18 @@ export function AdminGroupView({
                   </span>
                   <button
                     type="button"
+                    onClick={() => toggleRole(m)}
+                    disabled={busyId === `role-${m.id}`}
+                    title={m.role === "ADMIN" ? t("revokeAdmin") : t("makeAdmin")}
+                    className={btn}
+                  >
+                    {m.role === "ADMIN" ? <ShieldMinus className="h-3.5 w-3.5" /> : <ShieldPlus className="h-3.5 w-3.5" />}
+                    <span className="hidden sm:inline">{m.role === "ADMIN" ? t("revokeAdmin") : t("makeAdmin")}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => remove(m)}
-                    disabled={busyId === m.id || m.balance !== 0 || group.members.length < 2}
+                    disabled={busyId === `remove-${m.id}` || m.balance !== 0 || group.members.length < 2}
                     title={m.balance !== 0 ? t("errBalance") : t("removeMember")}
                     aria-label={t("removeMember")}
                     className={dangerBtn}

@@ -352,6 +352,17 @@
     "errSuperadmin": "Tej akcji nie można wykonać na koncie głównego admina.",
     "errBalance": "Saldo tej osoby w grupie nie jest zerowe — najpierw trzeba je rozliczyć.",
     "errLastMember": "To ostatni członek grupy — nie można go usunąć.",
+    "permissionsTitle": "Uprawnienia grupy",
+    "permInvite": "Zaproszenia wymagają akceptacji admina",
+    "permInviteDesc": "Członkowie mogą proponować nowe osoby, a admin grupy je zatwierdza.",
+    "permEdit": "Zmiany wymagają akceptacji admina",
+    "permEditDesc": "Nowe wydatki, ich edycja i usuwanie oraz spłaty od członków trafiają do admina grupy jako prośby.",
+    "makeAdmin": "Nadaj admina",
+    "revokeAdmin": "Odbierz admina",
+    "confirmMakeAdmin": "Nadać {name} rolę admina w grupie „{group}”?",
+    "confirmRevokeAdmin": "Odebrać {name} rolę admina w grupie „{group}”?",
+    "roleHint": "Grupa musi mieć co najmniej jednego admina.",
+    "errLastAdmin": "To jedyny admin tej grupy — najpierw nadaj admina komuś innemu.",
     "errGeneric": "Wystąpił błąd. Spróbuj ponownie."
   }
 }

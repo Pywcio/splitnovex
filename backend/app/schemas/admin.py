@@ -54,6 +54,8 @@ class AdminGroupDetail(BaseModel):
     currency: str
     created_at: datetime
     expenses_count: int
+    only_admin_can_invite: bool
+    only_admin_can_edit_expenses: bool
     members: list[AdminGroupMember]
 
 
