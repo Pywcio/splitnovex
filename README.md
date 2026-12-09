@@ -45,6 +45,7 @@ Kto ile zapłacił, kto komu ile oddaje i najkrótsza droga do rozliczenia.
 - Cztery sposoby podziału wydatku: **po równo**, **wagami** (np. 1.5 / 1.0 / 0.5), **kwotowo**, **procentowo**
 - Salda na żywo i **uproszczenie długów** — minimalna liczba przelewów, żeby wszyscy wyszli na zero
 - Zapisywanie spłat i ich cofanie
+- **Zwrot pieniędzy kodem QR lub BLIK na telefon** — płacący podaje przy wydatku numer rachunku i/lub telefon; dłużnik skanuje kod QR w aplikacji banku (standard ZBP: odbiorca, kwota i tytuł wypełniają się same) albo kopiuje numer do przelewu BLIK. Bez operatora płatności i prowizji — przelew idzie prosto między bankami
 - Kwoty liczone w groszach (liczby całkowite) — zero błędów zaokrągleń typu `0.1 + 0.2`
 
 **Grupy i ludzie**

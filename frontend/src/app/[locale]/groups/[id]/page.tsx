@@ -57,9 +57,10 @@ export default function GroupDetailPage() {
 
   // Link z maila do admina prowadzi na ?tab=requests
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "requests") {
-      setActiveTab("requests");
-    }
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "requests") setActiveTab("requests");
+    // Link z maila „chce oddać Ci pieniądze” prowadzi na ?tab=balances
+    else if (tab === "balances") setActiveTab("balances");
   }, []);
   const [expandedExpenseId, setExpandedExpenseId] = useState<string | null>(null);
 
@@ -182,6 +183,16 @@ export default function GroupDetailPage() {
   // Zwykły członek w grupie z włączoną flagą wysyła prośby zamiast wykonywać akcje od razu
   const inviteNeedsApproval = !isAdmin && group.only_admin_can_invite;
   const expenseNeedsApproval = !isAdmin && group.only_admin_can_edit_expenses;
+  // Ostatnie dane do zwrotu, które podałem przy własnym wydatku (lista jest od najnowszych)
+  const myLastRefundExpense = expenses.find(
+    (e) => e.paid_by.id === user.id && (e.refund_account || e.refund_blik_phone)
+  );
+  const lastRefund = myLastRefundExpense
+    ? {
+        account: myLastRefundExpense.refund_account ?? null,
+        blikPhone: myLastRefundExpense.refund_blik_phone ?? null,
+      }
+    : null;
 
   // Przy edycji starego wydatku pokazujemy też osoby, które już opuściły grupę,
   // inaczej modal po cichu usunąłby je z podziału.
@@ -459,6 +470,9 @@ export default function GroupDetailPage() {
               onUpdated={loadData}
               onNotice={setNotice}
               needsApproval={expenseNeedsApproval}
+              expenses={expenses}
+              currentUserId={user.id}
+              groupName={group.name}
             />
           ) : activeTab === "requests" ? (
             <GroupRequestsPanel
@@ -627,6 +641,7 @@ export default function GroupDetailPage() {
           onSaved={loadData}
           onNotice={setNotice}
           needsApproval={expenseNeedsApproval}
+          lastRefund={lastRefund}
         />
       )}
     </AppShell>

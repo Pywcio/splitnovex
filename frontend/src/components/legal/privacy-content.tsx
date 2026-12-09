@@ -59,6 +59,11 @@ export function PrivacyPl({ info }: { info: LegalInfo }) {
             spłaty oraz prośby o zmiany wysyłane do administratorów grup.
           </li>
           <li>
+            <B>Dane do zwrotu (opcjonalne):</B> numer rachunku bankowego i/lub numer telefonu do przelewu BLIK,
+            jeśli podasz je przy swoim wydatku. Widzą je członkowie tej grupy, żeby mogli oddać Ci pieniądze.
+            Serwis nie wykonuje płatności — przelew idzie bezpośrednio między bankami.
+          </li>
+          <li>
             <B>Znajomi i zaproszenia:</B> lista znajomych, zaproszenia do znajomych i grup. Zapraszając kogoś
             spoza serwisu, podajesz nam jego adres e-mail — wysyłamy na niego jedno zaproszenie.
           </li>
@@ -144,7 +149,7 @@ export function PrivacyPl({ info }: { info: LegalInfo }) {
           </li>
           <li>
             <B>Po usunięciu konta</B> Twoja nazwa i e-mail są trwale zastępowane (anonimizacja), a powiązanie
-            z Google, znajomości i zaproszenia — usuwane. Wydatki w grupach, w których brałeś udział, zostają, bo
+            z Google, znajomości, zaproszenia oraz numery rachunku i telefonu podane przy wydatkach — usuwane. Wydatki w grupach, w których brałeś udział, zostają, bo
             są częścią rozliczenia innych osób, ale widnieją przy nich tylko jako „Usunięte konto”.
           </li>
           <li>
@@ -257,6 +262,11 @@ export function PrivacyEn({ info }: { info: LegalInfo }) {
             paid, split), payments and change requests sent to group admins.
           </li>
           <li>
+            <B>Repayment details (optional):</B> a bank account number and/or a phone number for BLIK transfers,
+            if you add them to your expense. Members of that group can see them so they can pay you back. The
+            service does not process payments — transfers go directly between banks.
+          </li>
+          <li>
             <B>Friends and invitations:</B> your friends list and friend/group invitations. When you invite
             someone who is not a user, you give us their e-mail address — we send them a single invitation.
           </li>
@@ -340,7 +350,7 @@ export function PrivacyEn({ info }: { info: LegalInfo }) {
           </li>
           <li>
             <B>After deletion</B> your name and e-mail are permanently replaced (anonymised) and your Google link,
-            friendships and invitations are deleted. Expenses in groups you took part in remain, because they are
+            friendships, invitations and account/phone numbers given on expenses are deleted. Expenses in groups you took part in remain, because they are
             part of other people&apos;s settlements, but are shown only as “Deleted account”.
           </li>
           <li>

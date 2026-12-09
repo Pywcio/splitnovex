@@ -29,6 +29,7 @@ class PendingChangeResponse(BaseModel):
 class NotificationPrefs(BaseModel):
     friend_requests: bool = True
     group_invitations: bool = True
+    refund_requests: bool = True
     admin_expense_create: bool = True
     admin_expense_update: bool = True
     admin_expense_delete: bool = True
@@ -43,6 +44,7 @@ class NotificationPrefsUpdate(BaseModel):
 
     friend_requests: bool | None = None
     group_invitations: bool | None = None
+    refund_requests: bool | None = None
     admin_expense_create: bool | None = None
     admin_expense_update: bool | None = None
     admin_expense_delete: bool | None = None

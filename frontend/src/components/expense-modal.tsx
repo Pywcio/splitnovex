@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, SlidersHorizontal, X } from "lucide-react";
+import { Check, QrCode, SlidersHorizontal, Smartphone, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ApiError, apiFetch, isPendingApproval } from "@/lib/api";
 import type { RequestNotice } from "@/components/request-notice";
@@ -11,6 +11,7 @@ import {
   parsePositiveGrosze,
   previewWeightedDistribution,
 } from "@/lib/money";
+import { formatAccount, formatPhone, normalizeAccount, normalizePhone } from "@/lib/refund";
 import { ExpenseItem, GroupMember, SplitType } from "@/lib/types";
 
 interface ExpenseModalProps {
@@ -26,6 +27,8 @@ interface ExpenseModalProps {
   onNotice?: (notice: RequestNotice) => void;
   /** Zwykły członek w grupie, gdzie zmiany zatwierdza admin: zapis = wysłanie prośby */
   needsApproval?: boolean;
+  /** Dane do zwrotu z ostatniego własnego wydatku w grupie — podpowiedź przy nowym wydatku */
+  lastRefund?: { account: string | null; blikPhone: string | null } | null;
 }
 
 export function ExpenseModal({
@@ -39,6 +42,7 @@ export function ExpenseModal({
   onSaved,
   onNotice,
   needsApproval = false,
+  lastRefund = null,
 }: ExpenseModalProps) {
   const t = useTranslations("expenses");
   const isEditing = Boolean(initialExpense);
@@ -52,6 +56,17 @@ export function ExpenseModal({
   const [paidById, setPaidById] = useState(
     initialExpense?.paid_by.id ?? currentUserId
   );
+  // Zwrot pieniędzy: przy edycji dane z wydatku, przy nowym — z ostatniego własnego wydatku
+  const refundSource = initialExpense
+    ? { account: initialExpense.refund_account ?? null, blikPhone: initialExpense.refund_blik_phone ?? null }
+    : lastRefund;
+  const [refundQr, setRefundQr] = useState(Boolean(refundSource?.account));
+  const [account, setAccount] = useState(refundSource?.account ? formatAccount(refundSource.account) : "");
+  const [refundBlik, setRefundBlik] = useState(Boolean(refundSource?.blikPhone));
+  const [phone, setPhone] = useState(refundSource?.blikPhone ? formatPhone(refundSource.blikPhone) : "");
+  // Dane do zwrotu ustawia tylko płacący (backend tego pilnuje) i tylko w PLN (QR i BLIK są krajowe)
+  const canSetRefund = paidById === currentUserId && currency === "PLN";
+
   const [splitType, setSplitType] = useState<SplitType>(
     initialExpense?.split_type ?? "EQUAL"
   );
@@ -218,6 +233,21 @@ export function ExpenseModal({
       }
     }
 
+    let refund: { account: string | null; blik_phone: string | null } | null | undefined = undefined;
+    if (canSetRefund) {
+      const acc = refundQr ? normalizeAccount(account) : null;
+      const tel = refundBlik ? normalizePhone(phone) : null;
+      if (refundQr && !acc) {
+        setError(t("errAccount"));
+        return;
+      }
+      if (refundBlik && !tel) {
+        setError(t("errPhone"));
+        return;
+      }
+      refund = acc || tel ? { account: acc, blik_phone: tel } : null;
+    }
+
     setSubmitting(true);
     try {
       const endpoint = isEditing
@@ -232,6 +262,8 @@ export function ExpenseModal({
           split_type: splitType,
           paid_by_id: paidById,
           shares: sharesPayload,
+          // undefined = pole pominięte (edytuje ktoś inny niż płacący — backend zostawia dane)
+          ...(refund !== undefined && { refund }),
         }),
       });
       await onSaved();
@@ -331,6 +363,73 @@ export function ExpenseModal({
               ))}
             </select>
           </div>
+
+          {/* Zwrot pieniędzy — tylko gdy płacę ja (i grupa jest w PLN) */}
+          {canSetRefund && (
+            <div className="space-y-2.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3.5">
+              <div>
+                <p className="text-xs font-medium text-[var(--text-primary)]">{t("refundTitle")}</p>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{t("refundHint")}</p>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={refundQr}
+                  onChange={(e) => setRefundQr(e.target.checked)}
+                  className="h-4 w-4 cursor-pointer accent-[var(--accent-primary)]"
+                />
+                <QrCode className="h-3.5 w-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
+                {t("refundQr")}
+              </label>
+              {refundQr && (
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  aria-label={t("refundAccountLabel")}
+                  placeholder={t("refundAccountPlaceholder")}
+                  value={account}
+                  onChange={(e) => setAccount(e.target.value)}
+                  onBlur={() => {
+                    const n = normalizeAccount(account);
+                    if (n) setAccount(formatAccount(n));
+                  }}
+                  className="font-mono-num h-10 w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+                />
+              )}
+
+              <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={refundBlik}
+                  onChange={(e) => setRefundBlik(e.target.checked)}
+                  className="h-4 w-4 cursor-pointer accent-[var(--accent-primary)]"
+                />
+                <Smartphone className="h-3.5 w-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} />
+                {t("refundBlik")}
+              </label>
+              {refundBlik && (
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  aria-label={t("refundPhoneLabel")}
+                  placeholder="+48 600 123 456"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  onBlur={() => {
+                    const n = normalizePhone(phone);
+                    if (n) setPhone(formatPhone(n));
+                  }}
+                  className="font-mono-num h-10 w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+                />
+              )}
+
+              {(refundQr || refundBlik) && (
+                <p className="text-[11px] text-[var(--text-muted)]">{t("refundPrivacy")}</p>
+              )}
+            </div>
+          )}
 
           {/* Wybór sposobu podziału z listy */}
           <div className="space-y-1.5">

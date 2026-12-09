@@ -218,6 +218,9 @@ class Expense(Base):
     split_type: Mapped[SplitType] = mapped_column(Enum(SplitType), default=SplitType.EQUAL, nullable=False)
     paid_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     expense_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Dane do zwrotu podane przez płacącego: rachunek (26 cyfr, kod QR) i/lub telefon BLIK (9 cyfr)
+    refund_account: Mapped[str | None] = mapped_column(String(26), nullable=True)
+    refund_blik_phone: Mapped[str | None] = mapped_column(String(9), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     group: Mapped["Group"] = relationship(back_populates="expenses")
@@ -252,6 +255,26 @@ class Settlement(Base):
     group: Mapped["Group"] = relationship(back_populates="settlements")
     from_user: Mapped["User"] = relationship(foreign_keys=[from_user_id])
     to_user: Mapped["User"] = relationship(foreign_keys=[to_user_id])
+
+class RefundRequest(Base):
+    """
+    Prośba dłużnika o dane do zwrotu (numer rachunku / telefon BLIK), gdy wierzyciel ich nie podał.
+    „Otwarta”, dopóki wierzyciel nie poda danych w tej grupie. created_at służy też do limitu (1 / 24 h).
+    """
+
+    __tablename__ = "refund_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True, nullable=False)
+    requester_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    recipient_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    wants_qr: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    wants_blik: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    requester: Mapped["User"] = relationship(foreign_keys=[requester_id])
+    recipient: Mapped["User"] = relationship(foreign_keys=[recipient_id])
+
 
 class VerificationCode(Base):
     __tablename__ = "verification_codes"

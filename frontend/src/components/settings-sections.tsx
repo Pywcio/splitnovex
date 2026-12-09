@@ -588,6 +588,7 @@ export function PasswordSection() {
 type PrefKey =
   | "friend_requests"
   | "group_invitations"
+  | "refund_requests"
   | "admin_expense_create"
   | "admin_expense_update"
   | "admin_expense_delete"
@@ -598,7 +599,7 @@ type PrefKey =
 type Prefs = Record<PrefKey, boolean>;
 
 const PREF_GROUPS: { title: "groupSocial" | "groupAdmin"; desc?: "groupAdminDesc"; keys: PrefKey[] }[] = [
-  { title: "groupSocial", keys: ["friend_requests", "group_invitations"] },
+  { title: "groupSocial", keys: ["friend_requests", "group_invitations", "refund_requests"] },
   {
     title: "groupAdmin",
     desc: "groupAdminDesc",

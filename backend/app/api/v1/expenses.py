@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_verified_user
@@ -12,6 +13,7 @@ from app.models.models import (
     ExpenseShare,
     Group,
     GroupMember,
+    RefundRequest,
     RequestType,
     Settlement,
     User,
@@ -21,6 +23,9 @@ from app.schemas.expenses import (
     ExpenseResponse,
     ExpenseShareResponse,
     GroupBalancesResponse,
+    RefundDetails,
+    RefundRequestCreate,
+    RefundRequestItem,
     SettlementCreateRequest,
     SettlementResponse,
     SuggestedTransferResponse,
@@ -29,7 +34,12 @@ from app.schemas.expenses import (
 from app.schemas.friends import FriendUser
 from app.services import group_actions as actions
 from app.services.group_requests import create_request, needs_approval
+from app.services.email_service import frontend_link, send_refund_request_email
+from app.services.notifications import REFUND_REQUESTS, wants_email
 from app.services.split_engine import simplify_debts
+
+# Jedna prośba o dane do zwrotu do tej samej osoby na dobę — żeby nie dało się spamować mailami
+REFUND_REQUEST_COOLDOWN = timedelta(hours=24)
 
 router = APIRouter(prefix="/groups/{group_id}", tags=["Expenses & Balances"])
 
@@ -44,6 +54,8 @@ def _serialize_expense(exp: Expense) -> ExpenseResponse:
         paid_by=FriendUser.model_validate(exp.paid_by),
         expense_date=exp.expense_date,
         created_at=exp.created_at,
+        refund_account=exp.refund_account,
+        refund_blik_phone=exp.refund_blik_phone,
         shares=[
             ExpenseShareResponse(
                 user=FriendUser.model_validate(s.user),
@@ -72,6 +84,35 @@ def _group_and_membership(
 ) -> tuple[Group, GroupMember]:
     membership = _require_group_membership(db, group_id, user_id)
     return db.get(Group, group_id), membership
+
+
+def _guard_refund(
+    group: Group,
+    payload: ExpenseCreateRequest,
+    current_user: User,
+    existing: Expense | None = None,
+) -> ExpenseCreateRequest:
+    """
+    Dane do zwrotu (numer konta / telefon BLIK) ustala WYŁĄCZNIE osoba, która zapłaciła.
+    Inaczej ktoś mógłby dodać wydatek „zapłacony przez Annę” ze SWOIM numerem konta
+    i przechwycić przelewy przeznaczone dla niej.
+
+    Gdy wydatek edytuje ktoś inny: zostawiamy dotychczasowe dane, o ile płacący się nie
+    zmienił (zmiana płacącego = stare dane przestają pasować, więc je czyścimy).
+    """
+    is_payer = payload.paid_by_id == current_user.id
+    if payload.refund is not None:
+        if group.currency != "PLN":
+            raise HTTPException(status_code=422, detail={"code": "REFUND_PLN_ONLY"})
+        if not is_payer and (existing is None or payload.paid_by_id != existing.paid_by_id):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail={"code": "REFUND_ONLY_PAYER"})
+    if not is_payer and existing is not None:
+        keep = existing.paid_by_id == payload.paid_by_id and (existing.refund_account or existing.refund_blik_phone)
+        refund = (
+            RefundDetails(account=existing.refund_account, blik_phone=existing.refund_blik_phone) if keep else None
+        )
+        payload = payload.model_copy(update={"refund": refund})
+    return payload
 
 
 @router.get("/expenses", response_model=list[ExpenseResponse])
@@ -109,6 +150,7 @@ def create_expense(
     db: Session = Depends(get_db),
 ):
     group, membership = _group_and_membership(db, group_id, current_user.id)
+    payload = _guard_refund(group, payload, current_user)
     if needs_approval(group, membership, RequestType.EXPENSE_CREATE):
         actions.validate_expense(db, group_id, payload)
         return create_request(
@@ -135,6 +177,7 @@ def update_expense(
     db: Session = Depends(get_db),
 ):
     group, membership = _group_and_membership(db, group_id, current_user.id)
+    payload = _guard_refund(group, payload, current_user, existing=actions.get_expense(db, group_id, expense_id))
     if needs_approval(group, membership, RequestType.EXPENSE_UPDATE):
         existing = actions.get_expense(db, group_id, expense_id)
         actions.validate_expense(db, group_id, payload, existing=existing)
@@ -234,6 +277,21 @@ def get_group_balances(
 
     suggestions = simplify_debts(net_balances)
 
+    # Otwarte prośby o dane do zwrotu z moim udziałem. „Otwarta” = proszony wciąż nie podał danych.
+    with_details = _users_with_refund_details(db, group_id)
+    open_requests: dict[tuple[uuid.UUID, uuid.UUID], RefundRequest] = {}
+    for rr in db.scalars(
+        select(RefundRequest)
+        .options(joinedload(RefundRequest.requester), joinedload(RefundRequest.recipient))
+        .where(
+            RefundRequest.group_id == group_id,
+            or_(RefundRequest.requester_id == current_user.id, RefundRequest.recipient_id == current_user.id),
+        )
+        .order_by(RefundRequest.created_at)
+    ).all():
+        if rr.recipient_id not in with_details:
+            open_requests[(rr.requester_id, rr.recipient_id)] = rr  # najnowsza na parę wygrywa
+
     balance_items = [
         UserBalanceItem(
             user=FriendUser.model_validate(users_map[uid]),
@@ -267,7 +325,123 @@ def get_group_balances(
             )
             for s in settlements
         ],
+        refund_requests=[
+            RefundRequestItem(
+                requester=FriendUser.model_validate(rr.requester),
+                recipient=FriendUser.model_validate(rr.recipient),
+                wants_qr=rr.wants_qr,
+                wants_blik=rr.wants_blik,
+                created_at=rr.created_at,
+            )
+            for rr in open_requests.values()
+        ],
     )
+
+
+def _users_with_refund_details(db: Session, group_id: uuid.UUID) -> set[uuid.UUID]:
+    """Kto w tej grupie podał przy jakimś swoim wydatku numer rachunku albo telefon BLIK."""
+    return set(
+        db.scalars(
+            select(Expense.paid_by_id).where(
+                Expense.group_id == group_id,
+                or_(Expense.refund_account.isnot(None), Expense.refund_blik_phone.isnot(None)),
+            )
+        ).all()
+    )
+
+
+@router.post("/refund-requests", status_code=status.HTTP_201_CREATED)
+def request_refund_details(
+    group_id: uuid.UUID,
+    payload: RefundRequestCreate,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Dłużnik prosi wierzyciela o dane do zwrotu i wskazuje preferowaną formę (QR / BLIK).
+    Tylko gdy RZECZYWIŚCIE jest mu winien (wg „kto komu ma przelać”) i ten nie podał danych.
+    """
+    group, _ = _group_and_membership(db, group_id, current_user.id)
+    if group.currency != "PLN":
+        raise HTTPException(status_code=422, detail={"code": "REFUND_PLN_ONLY"})
+
+    balances = get_group_balances(group_id, current_user, db)
+    transfer = next(
+        (t for t in balances.transfers if t.from_user.id == current_user.id and t.to_user.id == payload.to_user_id),
+        None,
+    )
+    if transfer is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "NO_DEBT"})
+    if payload.to_user_id in _users_with_refund_details(db, group_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "DETAILS_AVAILABLE"})
+
+    now = datetime.now(timezone.utc)
+    last = db.scalar(
+        select(RefundRequest.created_at)
+        .where(
+            RefundRequest.group_id == group_id,
+            RefundRequest.requester_id == current_user.id,
+            RefundRequest.recipient_id == payload.to_user_id,
+        )
+        .order_by(RefundRequest.created_at.desc())
+        .limit(1)
+    )
+    if last is not None and now - last < REFUND_REQUEST_COOLDOWN:
+        retry = int((last + REFUND_REQUEST_COOLDOWN - now).total_seconds())
+        raise HTTPException(status_code=429, detail={"code": "COOLDOWN", "retry_after": retry})
+
+    db.add(
+        RefundRequest(
+            group_id=group_id,
+            requester_id=current_user.id,
+            recipient_id=payload.to_user_id,
+            wants_qr=payload.methods.qr,
+            wants_blik=payload.methods.blik,
+        )
+    )
+    db.commit()
+
+    recipient = db.get(User, payload.to_user_id)
+    if recipient and wants_email(recipient, REFUND_REQUESTS):
+        background_tasks.add_task(
+            send_refund_request_email,
+            recipient.email,
+            current_user.name,
+            group.name,
+            transfer.amount,
+            group.currency,
+            payload.methods.qr,
+            payload.methods.blik,
+            frontend_link(f"/groups/{group.id}?tab=balances", recipient.locale),
+            recipient.locale,
+        )
+    return {"status": "sent"}
+
+
+@router.put("/refund-details")
+def set_refund_details(
+    group_id: uuid.UUID,
+    payload: RefundDetails,
+    current_user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Wierzyciel podaje dane do zwrotu dla całej grupy (np. po prośbie). Zapisujemy je przy
+    WSZYSTKICH jego wydatkach w tej grupie — tylko jego własnych, więc nie podmieni cudzych.
+    """
+    group, _ = _group_and_membership(db, group_id, current_user.id)
+    if group.currency != "PLN":
+        raise HTTPException(status_code=422, detail={"code": "REFUND_PLN_ONLY"})
+    result = db.execute(
+        update(Expense)
+        .where(Expense.group_id == group_id, Expense.paid_by_id == current_user.id)
+        .values(refund_account=payload.account, refund_blik_phone=payload.blik_phone)
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "NO_OWN_EXPENSE"})
+    db.commit()
+    return {"status": "saved", "expenses_updated": result.rowcount}
 
 
 @router.post(

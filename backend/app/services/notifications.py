@@ -11,6 +11,8 @@ from app.models.models import RequestType, User
 
 FRIEND_REQUESTS = "friend_requests"
 GROUP_INVITATIONS = "group_invitations"
+# Ktoś prosi o numer rachunku / telefon BLIK, żeby oddać pieniądze
+REFUND_REQUESTS = "refund_requests"
 
 # Powiadomienia dla admina grupy — osobno dla każdego typu prośby
 ADMIN_REQUEST_KEYS: dict[RequestType, str] = {
@@ -23,7 +25,12 @@ ADMIN_REQUEST_KEYS: dict[RequestType, str] = {
     RequestType.MEMBER_INVITE: "admin_member_invite",
 }
 
-NOTIFICATION_KEYS: tuple[str, ...] = (FRIEND_REQUESTS, GROUP_INVITATIONS, *ADMIN_REQUEST_KEYS.values())
+NOTIFICATION_KEYS: tuple[str, ...] = (
+    FRIEND_REQUESTS,
+    GROUP_INVITATIONS,
+    REFUND_REQUESTS,
+    *ADMIN_REQUEST_KEYS.values(),
+)
 
 
 def effective_prefs(user: User) -> dict[str, bool]:

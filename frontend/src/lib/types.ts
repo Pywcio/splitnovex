@@ -143,6 +143,9 @@ export interface ExpenseItem {
   expense_date: string;
   created_at: string;
   shares: ExpenseShareItem[];
+  /** Dane do zwrotu podane przez płacącego: 26 cyfr rachunku (kod QR) i/lub 9 cyfr telefonu BLIK */
+  refund_account?: string | null;
+  refund_blik_phone?: string | null;
 }
 
 export interface UserBalanceItem {
@@ -172,6 +175,16 @@ export interface GroupBalances {
   balances: UserBalanceItem[];
   transfers: SuggestedTransfer[];
   settlements: SettlementItem[];
+  /** Otwarte prośby o dane do zwrotu z moim udziałem (proszony jeszcze ich nie podał) */
+  refund_requests?: RefundRequestItem[];
+}
+
+export interface RefundRequestItem {
+  requester: FriendUser;
+  recipient: FriendUser;
+  wants_qr: boolean;
+  wants_blik: boolean;
+  created_at: string;
 }
 
 /* ---------- Panel głównego admina (backend: app/api/v1/admin.py) ---------- */

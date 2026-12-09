@@ -22,6 +22,7 @@ from app.core.database import get_db
 from app.core.security import create_access_token, create_refresh_token, hash_password, verify_password
 from app.models.models import (
     CodePurpose,
+    Expense,
     Friendship,
     Group,
     GroupMember,
@@ -29,6 +30,7 @@ from app.models.models import (
     GroupRole,
     Invitation,
     InvitationStatus,
+    RefundRequest,
     RequestStatus,
     User,
     VerificationCode,
@@ -342,6 +344,18 @@ def anonymize_user(db: Session, user: User) -> None:
         .values(status=RequestStatus.CANCELLED, resolved_at=now)
     )
     db.execute(delete(VerificationCode).where(VerificationCode.user_id == user.id))
+    # Numer konta i telefon BLIK podane przy wydatkach — to dane osobowe, usuwamy je
+    db.execute(
+        update(Expense)
+        .where(Expense.paid_by_id == user.id)
+        .values(refund_account=None, refund_blik_phone=None)
+    )
+    db.execute(
+        delete(RefundRequest).where(or_(RefundRequest.requester_id == user.id, RefundRequest.recipient_id == user.id))
+    )
+    for req in db.scalars(select(GroupRequest).where(GroupRequest.requester_id == user.id)).all():
+        if isinstance(req.payload, dict) and req.payload.get("refund"):
+            req.payload = {**req.payload, "refund": None}
 
     domain = settings.FRONTEND_URL.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0] or "localhost"
     user.email = f"{DELETED_EMAIL_PREFIX}{user.id.hex}@{domain}"

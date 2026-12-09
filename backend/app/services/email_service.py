@@ -587,3 +587,44 @@ def send_account_deleted_email(to_email: str, name: str, locale: str = "pl") -> 
             [f"Cześć {name},", "Twoje konto SplitNoVEX zostało trwale usunięte. Dane osobowe zostały skasowane, a w historii grup widniejesz teraz jako „Usunięte konto”, dzięki czemu salda pozostałych osób się zgadzają."],
             "To ostatnia wiadomość, jaką otrzymasz od SplitNoVEX.",
         )
+
+
+def send_refund_request_email(
+    to_email: str,
+    requester_name: str,
+    group_name: str,
+    amount: int,
+    currency: str,
+    wants_qr: bool,
+    wants_blik: bool,
+    url: str,
+    locale: str = "pl",
+) -> None:
+    """Dłużnik prosi wierzyciela o numer rachunku / telefon BLIK, żeby oddać pieniądze."""
+    r_name, g_name = html.escape(requester_name), html.escape(group_name)
+    money = _money(amount, currency)
+    if locale == "en":
+        methods = " or ".join(m for m, on in (("a bank transfer (QR code)", wants_qr), ("a BLIK phone transfer", wants_blik)) if on)
+        subject = f"{requester_name} wants to pay you back on SplitNoVEX"
+        title = "Add your repayment details"
+        lead = f"wants to pay you back {money} in the group"
+        p2 = f"They'd prefer {methods}. Add your account number or BLIK phone number in the group and they'll see it right away."
+        label = "Add repayment details"
+        reason = f"You received this email because {requester_name} owes you money in the group “{group_name}”. You can turn these emails off in Settings."
+    else:
+        methods = " lub ".join(m for m, on in (("przelewem (kod QR)", wants_qr), ("BLIK-iem na telefon", wants_blik)) if on)
+        subject = f"{requester_name} chce oddać Ci pieniądze w SplitNoVEX"
+        title = "Podaj dane do zwrotu"
+        lead = f"chce oddać Ci {money} w grupie"
+        p2 = f"Najchętniej {methods}. Podaj numer rachunku albo telefon BLIK w grupie — od razu go zobaczy."
+        label = "Podaj dane do zwrotu"
+        reason = f"Otrzymujesz tę wiadomość, bo {requester_name} ma wobec Ciebie dług w grupie „{group_name}”. Te maile wyłączysz w Ustawieniach."
+    qo, qc = ("“", "”") if locale == "en" else ("„", "”")
+    p_html = [f"<strong>{r_name}</strong> {html.escape(lead)} <strong>{qo}{g_name}{qc}</strong>.", html.escape(p2)]
+    p_text = [f"{requester_name} {lead} {qo}{group_name}{qc}.", p2]
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, title, p_html, html.escape(reason), button=(label, html.escape(url, quote=True))),
+        _plain_text(p_text, reason, link=url),
+    )

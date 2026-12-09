@@ -120,6 +120,8 @@ def apply_expense_create(db: Session, group_id: uuid.UUID, payload: ExpenseCreat
         split_type=payload.split_type,
         paid_by_id=payload.paid_by_id,
         expense_date=payload.expense_date or datetime.now(timezone.utc),
+        refund_account=payload.refund.account if payload.refund else None,
+        refund_blik_phone=payload.refund.blik_phone if payload.refund else None,
     )
     db.add(expense)
     db.flush()
@@ -137,6 +139,8 @@ def apply_expense_update(
     expense.amount = payload.amount
     expense.split_type = payload.split_type
     expense.paid_by_id = payload.paid_by_id
+    expense.refund_account = payload.refund.account if payload.refund else None
+    expense.refund_blik_phone = payload.refund.blik_phone if payload.refund else None
     if payload.expense_date is not None:
         expense.expense_date = payload.expense_date
 
