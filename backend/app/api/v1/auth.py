@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import ensure_account_usable, get_current_user, token_still_valid
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
@@ -33,6 +33,7 @@ from app.schemas.auth import (
     VerifyEmailRequest,
 )
 from app.services.email_service import (
+    send_password_change_required_email,
     send_password_reset_email,
     send_verification_code_email,
 )
@@ -242,12 +243,36 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     _verify_user_code(db, user.id, CodePurpose.PASSWORD_RESET, payload.code)
     user.password_hash = hash_password(payload.new_password)
     user.is_email_verified = True
+    user.must_change_password = False
+    # Nowe hasło = wylogowanie wszystkich starych sesji (np. gdy ktoś przejął konto)
+    user.tokens_valid_after = datetime.now(timezone.utc)
     db.commit()
     return {"status": "password_reset"}
 
 
+def _send_forced_change_code(db: Session, background_tasks: BackgroundTasks, user: User) -> None:
+    """Kod do wymuszonej zmiany hasła (z limitem jak przy ponownym wysyłaniu kodu)."""
+    last = db.scalar(
+        select(VerificationCode)
+        .where(
+            VerificationCode.user_id == user.id,
+            VerificationCode.purpose == CodePurpose.PASSWORD_RESET,
+            VerificationCode.used_at.is_(None),
+        )
+        .order_by(VerificationCode.created_at.desc())
+    )
+    now = datetime.now(timezone.utc)
+    if last and (now - last.created_at).total_seconds() < RESEND_COOLDOWN_SECONDS:
+        return  # świeży kod już poszedł — nie spamujemy przy kolejnych próbach logowania
+    raw_code = _create_verification_code(db, user.id, CodePurpose.PASSWORD_RESET)
+    db.commit()
+    background_tasks.add_task(
+        send_password_change_required_email, user.email, user.name, raw_code, user.locale
+    )
+
+
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
 
@@ -256,6 +281,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+
+    # Stan konta zdradzamy dopiero po poprawnym haśle (brak enumeracji kont)
+    if user.must_change_password and not user.is_blocked:
+        _send_forced_change_code(db, background_tasks, user)
+    ensure_account_usable(user)
 
     return AuthResponse(
         access_token=create_access_token(user.id),
@@ -275,8 +305,9 @@ def refresh_tokens(payload: RefreshRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
 
     user = db.get(User, user_id)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user or not token_still_valid(user, decoded):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+    ensure_account_usable(user)
 
     return TokenResponse(
         access_token=create_access_token(user.id),

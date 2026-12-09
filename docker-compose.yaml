@@ -40,6 +40,8 @@ services:
       SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+      ADMIN_GATEWAY_SECRET: ${ADMIN_GATEWAY_SECRET:-}
     ports:
       - "127.0.0.1:8002:8000"
     networks:

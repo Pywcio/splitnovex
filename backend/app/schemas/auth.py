@@ -47,6 +47,7 @@ class UserResponse(BaseModel):
     name: str
     locale: str
     is_email_verified: bool
+    is_superadmin: bool = False
     created_at: datetime
 
 

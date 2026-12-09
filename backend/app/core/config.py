@@ -20,7 +20,18 @@ class Settings(BaseSettings):
     SMTP_USE_TLS: bool = True
     RESEND_API_KEY: str = ""
 
+    # Główni administratorzy platformy (lista e-maili po przecinku, z .env)
+    SUPERADMIN_EMAILS: str = ""
+    # Sekret, który dokleja WYŁĄCZNIE Caddy na subdomenie admina (za mTLS).
+    # Bez niego API panelu admina zwraca 403, nawet z poprawnym tokenem admina.
+    ADMIN_GATEWAY_SECRET: str = ""
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+    @property
+    def superadmin_emails(self) -> set[str]:
+        return {e.strip().lower() for e in self.SUPERADMIN_EMAILS.split(",") if e.strip()}
 
 
 settings = Settings()

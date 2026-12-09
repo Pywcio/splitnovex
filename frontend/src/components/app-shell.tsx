@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, LogOut, Users, Wallet } from "lucide-react";
+import { Bell, LogOut, Shield, Users, Wallet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandMark } from "@/components/auth-shell";
 import { LocaleSwitcher } from "@/components/locale-switcher";
@@ -79,6 +79,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
+  // Zakładka panelu admina tylko dla głównego admina. Panel działa wyłącznie na
+  // subdomenie admin.* (mTLS) — z głównej domeny prowadzimy tam pełnym adresem.
+  const onAdminHost = window.location.hostname.startsWith("admin.");
+  const adminPath = locale === "pl" ? "/admin" : `/${locale}/admin`;
+  const adminItem = user.is_superadmin
+    ? {
+        href: onAdminHost
+          ? "/admin"
+          : `${window.location.protocol}//admin.${window.location.host}${adminPath}`,
+        external: !onAdminHost,
+        label: tNav("admin"),
+        icon: Shield,
+        active: pathname.startsWith("/admin"),
+        badge: 0,
+      }
+    : null;
+  const allItems = adminItem ? [...navItems, adminItem] : navItems;
+
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)]">
       {/* Desktop & Mobile Top Header */}
@@ -90,10 +108,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
 
             <nav className="hidden items-center gap-1 sm:flex">
-              {navItems.map((item) => {
+              {allItems.map((item) => {
                 const Icon = item.icon;
+                const LinkTag = "external" in item && item.external ? "a" : Link;
                 return (
-                  <Link
+                  <LinkTag
                     key={item.href}
                     href={item.href}
                     className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
@@ -109,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {item.badge}
                       </span>
                     )}
-                  </Link>
+                  </LinkTag>
                 );
               })}
             </nav>
@@ -141,11 +160,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed right-0 bottom-0 left-0 z-20 grid h-[calc(3.5rem+env(safe-area-inset-bottom))] grid-cols-3 pb-[env(safe-area-inset-bottom)] border-t border-[var(--border-default)] bg-[var(--bg-surface)] sm:hidden">
-        {navItems.map((item) => {
+      <nav
+        className={`fixed right-0 bottom-0 left-0 z-20 grid h-[calc(3.5rem+env(safe-area-inset-bottom))] ${adminItem ? "grid-cols-4" : "grid-cols-3"} border-t border-[var(--border-default)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] sm:hidden`}
+      >
+        {allItems.map((item) => {
           const Icon = item.icon;
+          const LinkTag = "external" in item && item.external ? "a" : Link;
           return (
-            <Link
+            <LinkTag
               key={item.href}
               href={item.href}
               className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
@@ -163,7 +185,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
               <span>{item.label}</span>
-            </Link>
+            </LinkTag>
           );
         })}
       </nav>

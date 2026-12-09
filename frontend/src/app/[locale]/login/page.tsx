@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { AuthShell } from "@/components/auth-shell";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
-import { ApiError } from "@/lib/api";
+import { ApiError, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
 
 export default function LoginPage() {
   const t = useTranslations("auth");
@@ -28,6 +28,12 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setError(t("invalidCredentials"));
+      } else if (err instanceof ApiError && err.code === "ACCOUNT_BLOCKED") {
+        setError(t("accountBlocked"));
+      } else if (err instanceof ApiError && err.code === "PASSWORD_CHANGE_REQUIRED") {
+        // Backend wysłał już kod na e-mail — przechodzimy prosto do formularza kodu
+        sessionStorage.setItem(FORCED_CHANGE_EMAIL_KEY, email.trim().toLowerCase());
+        router.replace("/forgot-password");
       } else {
         setError(t("genericError"));
       }

@@ -227,6 +227,54 @@ def send_password_reset_email(to_email: str, name: str, code: str, locale: str =
     )
 
 
+def send_password_change_required_email(to_email: str, name: str, code: str, locale: str = "pl") -> None:
+    """Administrator wymusił zmianę hasła — kod do ustawienia nowego hasła."""
+    n = html.escape(name)
+    if locale == "en":
+        subject = "Password change required in SplitNoVEX"
+        title = "Password change required"
+        p_html = [
+            f"Hi {n},",
+            "the SplitNoVEX administrator requires you to change your password. You have been signed out on all devices. Sign in again and enter the code below together with a new password. The code is valid for 15 minutes.",
+        ]
+        p_text = [f"Hi {name},", p_html[1]]
+        reason = "This is a security action taken by the SplitNoVEX administrator for your account."
+    else:
+        subject = "Wymagana zmiana hasła w SplitNoVEX"
+        title = "Wymagana zmiana hasła"
+        p_html = [
+            f"Cześć {n},",
+            "administrator SplitNoVEX wymaga zmiany hasła do Twojego konta. Zostałeś(-aś) wylogowany(-a) na wszystkich urządzeniach. Zaloguj się ponownie i wpisz poniższy kod razem z nowym hasłem. Kod jest ważny przez 15 minut.",
+        ]
+        p_text = [f"Cześć {name},", p_html[1]]
+        reason = "To działanie bezpieczeństwa wykonane przez administratora SplitNoVEX dla Twojego konta."
+
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, title, p_html, html.escape(reason), code=code),
+        _plain_text(p_text, reason, code=code),
+    )
+
+
+def send_admin_message_email(to_email: str, name: str, subject: str, message: str, locale: str = "pl") -> None:
+    """Wiadomość od administratora. Treść jest escapowana — admin nie wstrzyknie HTML."""
+    greeting = f"Hi {name}," if locale == "en" else f"Cześć {name},"
+    paragraphs = [p.strip() for p in message.replace("\r\n", "\n").split("\n\n") if p.strip()]
+    p_html = [html.escape(greeting)] + [html.escape(p).replace("\n", "<br>") for p in paragraphs]
+    reason = (
+        "This message was sent by the SplitNoVEX administrator."
+        if locale == "en"
+        else "Tę wiadomość wysłał administrator SplitNoVEX."
+    )
+    send_email(
+        to_email,
+        f"SplitNoVEX: {subject}",
+        _render_html(locale, html.escape(subject), p_html, html.escape(reason)),
+        _plain_text([greeting, *paragraphs], reason),
+    )
+
+
 def send_group_invitation_email(
     to_email: str, inviter_name: str, group_name: str, invite_url: str, locale: str = "pl"
 ) -> None:

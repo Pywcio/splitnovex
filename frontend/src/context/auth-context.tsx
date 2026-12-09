@@ -12,6 +12,7 @@ import {
   AuthResponse,
   clearTokens,
   getTokens,
+  SESSION_EXPIRED_EVENT,
   setTokens,
   User,
 } from "@/lib/api";
@@ -53,6 +54,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
       })
       .finally(() => setLoading(false));
+  }, []);
+
+  // Admin zablokował konto albo wymusił zmianę hasła — wylogowujemy od razu,
+  // AppShell przekieruje na /login, gdzie użytkownik zobaczy powód.
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {

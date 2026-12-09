@@ -1,0 +1,61 @@
+# Fragment /etc/caddy/Caddyfile dla SplitNoVEX (wzór — sekret wpisujesz tylko w /etc/caddy).
+# Instrukcja: infra/ADMIN_PANEL.md
+
+# 1) Na samym początku pliku (blok opcji globalnych). Odrzuca połączenia, w których
+#    SNI z TLS nie zgadza się z nagłówkiem Host — inaczej dałoby się wejść na
+#    admin.* przez połączenie TLS zestawione dla domeny głównej (bez certyfikatu klienta).
+{
+	servers {
+		strict_sni_host on
+	}
+}
+
+# 2) Domena główna: ścieżki panelu admina odcięte (403), nagłówek bramki usuwany.
+splitnovex.pywcio.com {
+	encode gzip zstd
+	request_header -X-Admin-Gateway
+
+	# route = dyrektywy wykonują się dokładnie w tej kolejności
+	route {
+		@adminPaths path /api/v1/admin /api/v1/admin/* /admin /admin/* /en/admin /en/admin/*
+		respond @adminPaths 403
+
+		handle_path /api/* {
+			reverse_proxy 127.0.0.1:8002
+		}
+		handle {
+			reverse_proxy 127.0.0.1:3002
+		}
+	}
+}
+
+# 3) Subdomena admina: wpuszcza tylko urządzenia z certyfikatem z listy (mTLS).
+admin.splitnovex.pywcio.com {
+	encode gzip zstd
+
+	tls {
+		client_auth {
+			mode require_and_verify
+			# urząd certyfikacji, który podpisał certyfikaty urządzeń
+			trust_pool file /etc/caddy/splitvex-admin/ca.crt
+			# allowlista urządzeń (jak lista MAC): usunięcie pliku z tej linii = odebranie dostępu
+			verifier leaf file /etc/caddy/splitvex-admin/laptop.crt
+		}
+	}
+
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy no-referrer
+	}
+
+	# Klient nie może sam podać sekretu bramki — Caddy go usuwa i dokleja własny
+	request_header -X-Admin-Gateway
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8002 {
+			header_up X-Admin-Gateway "WKLEJ_ADMIN_GATEWAY_SECRET_Z_.env"
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3002
+	}
+}

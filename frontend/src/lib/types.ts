@@ -173,3 +173,52 @@ export interface GroupBalances {
   transfers: SuggestedTransfer[];
   settlements: SettlementItem[];
 }
+
+/* ---------- Panel głównego admina (backend: app/api/v1/admin.py) ---------- */
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  name: string;
+  locale: string;
+  is_email_verified: boolean;
+  is_blocked: boolean;
+  must_change_password: boolean;
+  is_superadmin: boolean;
+  created_at: string;
+  groups_count: number;
+}
+
+export interface AdminUserList {
+  total: number;
+  items: AdminUserItem[];
+}
+
+export interface AdminUserDetail extends AdminUserItem {
+  groups: {
+    id: string;
+    name: string;
+    currency: string;
+    role: GroupRole;
+    members_count: number;
+    balance: number;
+  }[];
+}
+
+export interface AdminGroupDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  currency: string;
+  created_at: string;
+  expenses_count: number;
+  members: {
+    id: string;
+    email: string;
+    name: string;
+    role: GroupRole;
+    balance: number;
+    is_blocked: boolean;
+    joined_at: string;
+  }[];
+}

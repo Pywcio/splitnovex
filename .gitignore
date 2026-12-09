@@ -5,3 +5,8 @@ node_modules/
 .next/
 .env
 .env*.local
+# Klucze i certyfikaty (panel admina, mTLS) — nigdy do repo
+*.key
+*.p12
+*.pem
+splitvex-admin-pki/

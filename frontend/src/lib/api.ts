@@ -6,6 +6,7 @@ export interface User {
   name: string;
   locale: string;
   is_email_verified: boolean;
+  is_superadmin?: boolean;
   created_at: string;
 }
 
@@ -60,6 +61,12 @@ export function clearTokens() {
   localStorage.removeItem("splitvex_refresh");
 }
 
+/** Zdarzenie przeglądarki: sesja wygasła i nie da się jej odświeżyć */
+export const SESSION_EXPIRED_EVENT = "splitvex:session-expired";
+
+/** E-mail przekazywany z logowania do formularza wymuszonej zmiany hasła (sessionStorage, nie URL) */
+export const FORCED_CHANGE_EMAIL_KEY = "splitvex_forced_change_email";
+
 async function tryRefreshToken(): Promise<string | null> {
   const { refresh } = getTokens();
   if (!refresh) return null;
@@ -72,6 +79,8 @@ async function tryRefreshToken(): Promise<string | null> {
 
   if (!res.ok) {
     clearTokens();
+    // Sesja unieważniona (blokada konta, wymuszona zmiana hasła) — AuthProvider wyloguje
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     return null;
   }
 

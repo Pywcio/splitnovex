@@ -85,7 +85,21 @@ class User(Base):
     locale: Mapped[str] = mapped_column(String(5), default="pl", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    # Zarządzane z panelu głównego admina
+    is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    # Tokeny JWT wydane przed tą chwilą są nieważne (blokada, wymuszona zmiana hasła, reset)
+    tokens_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     group_memberships: Mapped[list["GroupMember"]] = relationship(back_populates="user")
+
+    @property
+    def is_superadmin(self) -> bool:
+        from app.core.config import settings
+
+        return self.is_email_verified and self.email.lower() in settings.superadmin_emails
 
 
 class Friendship(Base):

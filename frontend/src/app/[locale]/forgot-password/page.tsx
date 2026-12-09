@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { AuthShell } from "@/components/auth-shell";
 import { OtpInput } from "@/components/otp-input";
 import { Link } from "@/i18n/navigation";
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch, ApiError, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
 
 const RESEND_COOLDOWN = 60;
 
@@ -26,6 +26,18 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  // Wymuszona zmiana hasła przez admina: kod już wysłany przy próbie logowania
+  const [forced, setForced] = useState(false);
+
+  useEffect(() => {
+    const forcedEmail = sessionStorage.getItem(FORCED_CHANGE_EMAIL_KEY);
+    if (!forcedEmail) return;
+    sessionStorage.removeItem(FORCED_CHANGE_EMAIL_KEY);
+    setEmail(forcedEmail);
+    setForced(true);
+    setStep("reset");
+    setCooldown(RESEND_COOLDOWN);
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -102,11 +114,11 @@ export default function ForgotPasswordPage() {
       <div className="space-y-6">
         <div className="space-y-1.5">
           <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-            {step === "done" ? t("resetDoneTitle") : t("forgotTitle")}
+            {step === "done" ? t("resetDoneTitle") : forced ? t("forcedTitle") : t("forgotTitle")}
           </h2>
           <p className="text-sm text-[var(--text-secondary)]">
             {step === "email" && t("forgotSubtitle")}
-            {step === "reset" && t("resetSubtitle", { email })}
+            {step === "reset" && (forced ? t("forcedSubtitle", { email }) : t("resetSubtitle", { email }))}
             {step === "done" && t("resetDoneSubtitle")}
           </p>
         </div>
