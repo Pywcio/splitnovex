@@ -25,6 +25,7 @@
     "createAccount": "Zarejestruj się",
     "hasAccount": "Masz już konto?",
     "signIn": "Zaloguj się",
+    "rateLimited": "Zbyt wiele prób. Spróbuj ponownie za {minutes} min.",
     "invalidCredentials": "Nieprawidłowy adres e-mail lub hasło.",
     "emailTaken": "Konto z tym adresem e-mail już istnieje.",
     "genericError": "Wystąpił błąd. Spróbuj ponownie.",

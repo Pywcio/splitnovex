@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import ensure_account_usable, get_current_user, token_still_valid
 from app.core.config import settings
+from app.core.rate_limit import hit, limit_by_ip
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
@@ -127,7 +128,7 @@ def _verify_user_code(
     return record
 
 
-@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(limit_by_ip("register", 5, 3600))])
 def register(
     payload: RegisterRequest,
     background_tasks: BackgroundTasks,
@@ -172,7 +173,7 @@ def register(
     )
 
 
-@router.post("/verify-email", response_model=UserResponse)
+@router.post("/verify-email", response_model=UserResponse, dependencies=[Depends(limit_by_ip("codes", 30, 900))])
 def verify_email(
     payload: VerifyEmailRequest,
     current_user: User = Depends(get_current_user),
@@ -188,7 +189,7 @@ def verify_email(
     return current_user
 
 
-@router.post("/resend-verification")
+@router.post("/resend-verification", dependencies=[Depends(limit_by_ip("mail", 10, 3600))])
 def resend_verification(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
@@ -226,13 +227,14 @@ def resend_verification(
     return {"status": "sent"}
 
 
-@router.post("/forgot-password")
+@router.post("/forgot-password", dependencies=[Depends(limit_by_ip("mail", 10, 3600))])
 def forgot_password(
     payload: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     normalized_email = payload.email.strip().lower()
+    hit("reset-email", normalized_email, 3, 3600)  # max 3 maile z kodem na adres na godzinę
     user = db.scalar(select(User).where(User.email == normalized_email))
 
     # Zawsze zwracamy 200 OK, żeby nie zdradzać, czy dany email istnieje w bazie
@@ -246,7 +248,7 @@ def forgot_password(
     return {"status": "ok"}
 
 
-@router.post("/reset-password")
+@router.post("/reset-password", dependencies=[Depends(limit_by_ip("codes", 30, 900))])
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
@@ -289,11 +291,13 @@ def _send_forced_change_code(db: Session, background_tasks: BackgroundTasks, use
     )
 
 
-@router.post("/login", response_model=AuthResponse)
+@router.post("/login", response_model=AuthResponse, dependencies=[Depends(limit_by_ip("login-ip", 30, 900))])
 def login(
     payload: LoginRequest, background_tasks: BackgroundTasks, request: Request, db: Session = Depends(get_db)
 ):
     normalized_email = payload.email.strip().lower()
+    # Zgadywanie hasła do jednego konta z wielu IP — limit także na adres e-mail
+    hit("login-email", normalized_email, 10, 900)
     user = db.scalar(select(User).where(User.email == normalized_email))
 
     if not user or not verify_password(payload.password, user.password_hash):
@@ -328,7 +332,7 @@ def google_config():
     return {"client_id": settings.GOOGLE_CLIENT_ID or None, "code_flow": code_flow_enabled()}
 
 
-@router.post("/google", response_model=AuthResponse)
+@router.post("/google", response_model=AuthResponse, dependencies=[Depends(limit_by_ip("google", 30, 900))])
 def google_login(
     payload: GoogleLoginRequest, background_tasks: BackgroundTasks, request: Request, db: Session = Depends(get_db)
 ):
@@ -340,7 +344,7 @@ def google_login(
     return _login_with_google_identity(identity, payload.locale, payload.accept_terms, background_tasks, request, db)
 
 
-@router.post("/google/code", response_model=AuthResponse)
+@router.post("/google/code", response_model=AuthResponse, dependencies=[Depends(limit_by_ip("google", 30, 900))])
 def google_code_login(
     payload: GoogleCodeRequest, background_tasks: BackgroundTasks, request: Request, db: Session = Depends(get_db)
 ):
@@ -426,7 +430,7 @@ def _login_with_google_identity(
     )
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post("/refresh", response_model=TokenResponse, dependencies=[Depends(limit_by_ip("refresh", 120, 900))])
 def refresh_tokens(payload: RefreshRequest, db: Session = Depends(get_db)):
     try:
         decoded = decode_token(payload.refresh_token)

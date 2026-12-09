@@ -1,0 +1,3 @@
+# Tylko do testów (nie trafia do obrazu produkcyjnego)
+pytest>=8.0
+httpx2>=2.0

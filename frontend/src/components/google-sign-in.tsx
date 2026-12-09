@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "@/i18n/navigation";
-import { ApiError, apiFetch, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
+import { ApiError, apiFetch, retryMinutes, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
 
 // ---------------------------------------------------------------------------
 // Minimalne typy Google Identity Services (https://accounts.google.com/gsi/client)
@@ -146,7 +146,9 @@ export function GoogleSignIn({
         await loginWithGoogle(proof, locale, acceptTerms);
         router.replace("/");
       } catch (err) {
-        if (err instanceof ApiError && err.code === "ACCOUNT_BLOCKED") {
+        if (err instanceof ApiError && err.status === 429) {
+          setError(t("rateLimited", { minutes: retryMinutes(err) }));
+        } else if (err instanceof ApiError && err.code === "ACCOUNT_BLOCKED") {
           setError(t("accountBlocked"));
         } else if (err instanceof ApiError && err.code === "PASSWORD_CHANGE_REQUIRED") {
           const detail = err.detail as { email?: unknown } | null;

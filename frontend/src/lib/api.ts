@@ -24,6 +24,13 @@ export interface AuthResponse {
   user: User;
 }
 
+/** Ile minut do ponownej próby po 429 (backend zwraca retry_after w sekundach) */
+export function retryMinutes(err: unknown): number {
+  const d = err instanceof ApiError ? (err.detail as { retry_after?: number } | null) : null;
+  const s = d && typeof d === "object" && typeof d.retry_after === "number" ? d.retry_after : 60;
+  return Math.max(1, Math.ceil(s / 60));
+}
+
 export class ApiError extends Error {
   status: number;
   /** Kod błędu z backendu, gdy `detail` jest obiektem, np. {"code": "LAST_ADMIN"} */

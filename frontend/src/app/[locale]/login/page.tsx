@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
-import { ApiError, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
+import { ApiError, retryMinutes, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
 
 export default function LoginPage() {
   const t = useTranslations("auth");
@@ -33,7 +33,9 @@ export default function LoginPage() {
       await login(email, password);
       router.replace("/");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      if (err instanceof ApiError && err.status === 429) {
+        setError(t("rateLimited", { minutes: retryMinutes(err) }));
+      } else if (err instanceof ApiError && err.status === 401) {
         setError(t("invalidCredentials"));
       } else if (err instanceof ApiError && err.code === "ACCOUNT_BLOCKED") {
         setError(t("accountBlocked"));

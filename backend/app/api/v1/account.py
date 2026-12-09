@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_verified_user
 from app.api.v1.auth import RESEND_COOLDOWN_SECONDS, _create_verification_code, _verify_user_code
 from app.core.config import settings
+from app.core.rate_limit import limit_by_ip
 from app.core.database import get_db
 from app.core.security import create_access_token, create_refresh_token, hash_password, verify_password
 from app.models.models import (
@@ -105,7 +106,7 @@ def _email_taken(db: Session, email: str, except_user_id: uuid.UUID) -> bool:
 # ---------------------------------------------------------------------------
 
 
-@router.post("/email/start", response_model=PendingChangeResponse)
+@router.post("/email/start", response_model=PendingChangeResponse, dependencies=[Depends(limit_by_ip("mail", 10, 3600))])
 def start_email_change(
     payload: EmailChangeStartRequest,
     background_tasks: BackgroundTasks,
@@ -139,7 +140,7 @@ def accept_terms(user: User = Depends(get_current_user), db: Session = Depends(g
     return UserResponse.model_validate(user)
 
 
-@router.post("/email/confirm", response_model=UserResponse)
+@router.post("/email/confirm", response_model=UserResponse, dependencies=[Depends(limit_by_ip("codes", 30, 900))])
 def confirm_email_change(
     payload: CodeConfirmRequest,
     background_tasks: BackgroundTasks,
@@ -185,7 +186,7 @@ def cancel_email_change(user: User = Depends(get_verified_user), db: Session = D
 # ---------------------------------------------------------------------------
 
 
-@router.post("/password/start", response_model=PendingChangeResponse)
+@router.post("/password/start", response_model=PendingChangeResponse, dependencies=[Depends(limit_by_ip("mail", 10, 3600))])
 def start_password_change(
     payload: PasswordChangeStartRequest,
     background_tasks: BackgroundTasks,
@@ -203,7 +204,7 @@ def start_password_change(
     return PendingChangeResponse(sent_to=user.email)
 
 
-@router.post("/password/confirm", response_model=AuthResponse)
+@router.post("/password/confirm", response_model=AuthResponse, dependencies=[Depends(limit_by_ip("codes", 30, 900))])
 def confirm_password_change(
     payload: CodeConfirmRequest,
     user: User = Depends(get_verified_user),
@@ -288,7 +289,7 @@ def deletion_check(user: User = Depends(get_verified_user), db: Session = Depend
     return DeletionCheckResponse(can_delete=not unsettled, unsettled=unsettled)
 
 
-@router.post("/delete/start", response_model=PendingChangeResponse)
+@router.post("/delete/start", response_model=PendingChangeResponse, dependencies=[Depends(limit_by_ip("mail", 10, 3600))])
 def start_account_deletion(
     background_tasks: BackgroundTasks,
     user: User = Depends(get_verified_user),
@@ -372,7 +373,7 @@ def anonymize_user(db: Session, user: User) -> None:
     user.deleted_at = now
 
 
-@router.post("/delete/confirm", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/delete/confirm", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(limit_by_ip("codes", 30, 900))])
 def confirm_account_deletion(
     payload: CodeConfirmRequest,
     background_tasks: BackgroundTasks,

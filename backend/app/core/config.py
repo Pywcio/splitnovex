@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # Bez niego API panelu admina zwraca 403, nawet z poprawnym tokenem admina.
     ADMIN_GATEWAY_SECRET: str = ""
 
+    # Limit prób logowania / kodów / maili (app/core/rate_limit.py). Wyłączać tylko w testach.
+    RATE_LIMIT_ENABLED: bool = True
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

@@ -25,6 +25,7 @@
     "createAccount": "Register",
     "hasAccount": "Already have an account?",
     "signIn": "Sign in",
+    "rateLimited": "Too many attempts. Try again in {minutes} min.",
     "invalidCredentials": "Invalid email or password.",
     "emailTaken": "An account with this email already exists.",
     "genericError": "Something went wrong. Please try again.",

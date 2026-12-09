@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { AuthShell } from "@/components/auth-shell";
 import { OtpInput } from "@/components/otp-input";
 import { Link } from "@/i18n/navigation";
-import { apiFetch, ApiError, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
+import { apiFetch, ApiError, retryMinutes, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
 
 const RESEND_COOLDOWN = 60;
 
@@ -62,8 +62,12 @@ export default function ForgotPasswordPage() {
     try {
       await requestCode();
       setStep("reset");
-    } catch {
-      setError(t("genericError"));
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 429
+          ? t("rateLimited", { minutes: retryMinutes(err) })
+          : t("genericError")
+      );
     } finally {
       setSubmitting(false);
     }

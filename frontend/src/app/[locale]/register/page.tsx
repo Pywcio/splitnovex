@@ -7,7 +7,7 @@ import { GoogleSignIn } from "@/components/google-sign-in";
 import { TermsCheckbox } from "@/components/legal/legal-links";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
-import { ApiError } from "@/lib/api";
+import { ApiError, retryMinutes } from "@/lib/api";
 
 export default function RegisterPage() {
   const t = useTranslations("auth");
@@ -37,7 +37,9 @@ export default function RegisterPage() {
       await register(name, email, password, locale, acceptTerms);
       router.replace("/verify-email");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.status === 429) {
+        setError(t("rateLimited", { minutes: retryMinutes(err) }));
+      } else if (err instanceof ApiError && err.status === 409) {
         setError(t("emailTaken"));
       } else {
         setError(t("genericError"));
