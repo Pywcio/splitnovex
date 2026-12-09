@@ -320,6 +320,15 @@ export function AdminUserView({
                 [t("fLocale"), user.locale.toUpperCase()],
                 [t("fVerified"), user.is_email_verified ? t("yes") : t("no")],
                 [t("fGroups"), String(user.groups_count)],
+                [
+                  t("fTerms"),
+                  user.terms_accepted_at
+                    ? t("termsAcceptedOn", {
+                        date: new Date(user.terms_accepted_at).toLocaleString(locale),
+                        version: user.terms_version ?? "?",
+                      })
+                    : t("termsNotAccepted"),
+                ],
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="text-[var(--text-muted)]">{k}</dt>

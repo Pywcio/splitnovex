@@ -5,6 +5,7 @@ import { Bell, Shield, Users, Wallet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandMark } from "@/components/auth-shell";
 import { LegalLinks } from "@/components/legal/legal-links";
+import { TermsGate } from "@/components/legal/terms-gate";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
@@ -55,6 +56,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--text-primary)]" />
       </div>
     );
+  }
+
+  // Regulamin niezaakceptowany (konto z Google, konto sprzed Regulaminu, nowa wersja) — ekran
+  // akceptacji zamiast aplikacji. Ustawienia zostają dostępne, żeby można było usunąć konto.
+  // `=== false`, nie `!`: stary backend bez tego pola nie zablokuje aplikacji.
+  if (user.terms_accepted === false && !pathname.startsWith("/settings")) {
+    return <TermsGate updated={!!user.terms_version} />;
   }
 
   const navItems = [

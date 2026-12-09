@@ -114,7 +114,17 @@ interface GoogleConfig {
  * (z sekretem, którego przeglądarka nigdy nie widzi) i dopiero wtedy loguje.
  * Bez sekretu — zapasowo gotowy przycisk Google (ID token). Bez Client ID — nic.
  */
-export function GoogleSignIn({ mode }: { mode: "signin" | "signup" }) {
+export function GoogleSignIn({
+  mode,
+  acceptTerms = false,
+  beforeStart,
+}: {
+  mode: "signin" | "signup";
+  /** Checkbox Regulaminu z rejestracji — przekazywany do backendu jako dowód akceptacji */
+  acceptTerms?: boolean;
+  /** Wywoływane przed otwarciem okna Google; false = nie otwieraj (np. brak akceptacji) */
+  beforeStart?: () => boolean;
+}) {
   const t = useTranslations("auth");
   const locale = useLocale();
   const router = useRouter();
@@ -133,7 +143,7 @@ export function GoogleSignIn({ mode }: { mode: "signin" | "signup" }) {
     async (proof: { credential: string } | { code: string }) => {
       setError(null);
       try {
-        await loginWithGoogle(proof, locale);
+        await loginWithGoogle(proof, locale, acceptTerms);
         router.replace("/");
       } catch (err) {
         if (err instanceof ApiError && err.code === "ACCOUNT_BLOCKED") {
@@ -155,7 +165,7 @@ export function GoogleSignIn({ mode }: { mode: "signin" | "signup" }) {
         }
       }
     },
-    [loginWithGoogle, locale, router, t]
+    [loginWithGoogle, locale, router, t, acceptTerms]
   );
 
   if (!config?.client_id) return null;
@@ -168,7 +178,7 @@ export function GoogleSignIn({ mode }: { mode: "signin" | "signup" }) {
         <span className="h-px flex-1 bg-[var(--border-default)]" />
       </div>
       {config.code_flow ? (
-        <GoogleCustomButton clientId={config.client_id} onCode={finishLogin} onError={setError} />
+        <GoogleCustomButton clientId={config.client_id} onCode={finishLogin} onError={setError} beforeStart={beforeStart} />
       ) : (
         <GoogleRenderedButton clientId={config.client_id} mode={mode} onCredential={finishLogin} onError={setError} />
       )}
@@ -191,10 +201,12 @@ function GoogleCustomButton({
   clientId,
   onCode,
   onError,
+  beforeStart,
 }: {
   clientId: string;
   onCode: (proof: { code: string }) => Promise<void>;
   onError: (msg: string | null) => void;
+  beforeStart?: () => boolean;
 }) {
   const t = useTranslations("auth");
   const [ready, setReady] = useState(false);
@@ -216,6 +228,7 @@ function GoogleCustomButton({
   function handleClick() {
     if (!window.google?.accounts?.oauth2 || busy) return;
     onError(null);
+    if (beforeStart && !beforeStart()) return;
     const state = randomState();
     const client = window.google.accounts.oauth2.initCodeClient({
       client_id: clientId,

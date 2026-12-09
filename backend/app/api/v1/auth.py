@@ -132,6 +132,8 @@ def register(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
+    if not payload.accept_terms:
+        raise HTTPException(status_code=422, detail={"code": "TERMS_NOT_ACCEPTED"})
     normalized_email = payload.email.strip().lower()
 
     existing = db.scalar(select(User).where(User.email == normalized_email))
@@ -148,6 +150,7 @@ def register(
         locale=payload.locale,
         is_email_verified=False,
     )
+    user.accept_terms()
     db.add(user)
     db.flush()
 
@@ -320,7 +323,7 @@ def google_login(payload: GoogleLoginRequest, background_tasks: BackgroundTasks,
         identity = verify_google_id_token(payload.credential)
     except GoogleTokenError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "GOOGLE_TOKEN_INVALID"})
-    return _login_with_google_identity(identity, payload.locale, background_tasks, db)
+    return _login_with_google_identity(identity, payload.locale, payload.accept_terms, background_tasks, db)
 
 
 @router.post("/google/code", response_model=AuthResponse)
@@ -332,11 +335,11 @@ def google_code_login(payload: GoogleCodeRequest, background_tasks: BackgroundTa
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "GOOGLE_CODE_INVALID"})
     except GoogleUnavailableError:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail={"code": "GOOGLE_UNAVAILABLE"})
-    return _login_with_google_identity(identity, payload.locale, background_tasks, db)
+    return _login_with_google_identity(identity, payload.locale, payload.accept_terms, background_tasks, db)
 
 
 def _login_with_google_identity(
-    identity: GoogleIdentity, locale: str, background_tasks: BackgroundTasks, db: Session
+    identity: GoogleIdentity, locale: str, accept_terms: bool, background_tasks: BackgroundTasks, db: Session
 ) -> AuthResponse:
     now = datetime.now(timezone.utc)
     user = db.scalar(select(User).where(User.google_sub == identity.sub))
@@ -368,6 +371,12 @@ def _login_with_google_identity(
                 has_password=False,
             )
             db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    # Checkbox zaznaczony na ekranie rejestracji — zapisujemy akceptację (także przy istniejącym koncie)
+    if accept_terms and not user.terms_accepted and user.deleted_at is None:
+        user.accept_terms()
         db.commit()
         db.refresh(user)
 

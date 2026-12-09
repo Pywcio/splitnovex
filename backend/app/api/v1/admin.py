@@ -82,6 +82,8 @@ def _user_item(db: Session, u: User, groups_count: int | None = None) -> AdminUs
         must_change_password=u.must_change_password,
         is_superadmin=u.is_superadmin,
         is_deleted=u.deleted_at is not None,
+        terms_accepted_at=u.terms_accepted_at,
+        terms_version=u.terms_version,
         created_at=u.created_at,
         groups_count=_groups_count(db, u.id) if groups_count is None else groups_count,
     )

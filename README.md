@@ -393,7 +393,8 @@ Przejrzyj wygenerowany plik w `backend/alembic/versions/` przed commitem — aut
 | Polityka prywatności | `/privacy`, `/en/privacy` | art. 13/14 RODO; dane administratora z `.env` |
 | Regulamin | `/terms`, `/en/terms` | art. 8 ustawy o świadczeniu usług drogą elektroniczną |
 | Informacja o cookies | baner przy pierwszej wizycie | tylko niezbędne cookies → wystarczy informacja, zgoda nie jest wymagana |
-| Akceptacja dokumentów | pod formularzami logowania i rejestracji | obejmuje też logowanie przez Google |
+| Akceptacja Regulaminu | checkbox przy rejestracji (niezaznaczony domyślnie) | w bazie data i wersja (`terms_accepted_at`, `terms_version`); konta z Google i sprzed Regulaminu akceptują na ekranie w aplikacji |
+| Nowa wersja Regulaminu | `TERMS_VERSION` w `backend/app/core/legal.py` | po zmianie daty każdy użytkownik zobaczy prośbę o ponowną akceptację |
 | Usunięcie konta | Ustawienia → Usuń konto | anonimizacja; salda w grupach muszą być rozliczone |
 | Logi | `docker-compose.yaml` → `x-logging` | rotacja 3 × 10 MB na kontener (logi zawierają IP) |
 | `robots.txt` | `frontend/src/app/robots.ts` | blokuje `/api` i strony po zalogowaniu; na subdomenie `admin.` blokuje wszystko |

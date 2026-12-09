@@ -10,6 +10,8 @@ class RegisterRequest(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     password: str = Field(min_length=8, max_length=128)
     locale: Literal["pl", "en"] = "pl"
+    # Zaznaczony checkbox „Akceptuję Regulamin” — bez niego konta nie zakładamy
+    accept_terms: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -39,12 +41,15 @@ class GoogleLoginRequest(BaseModel):
     # ID token (JWT) z Google Identity Services
     credential: str = Field(min_length=20, max_length=4096)
     locale: Literal["pl", "en"] = "pl"
+    accept_terms: bool = False
 
 
 class GoogleCodeRequest(BaseModel):
     # Jednorazowy kod autoryzacyjny z okienka Google (initCodeClient, tryb popup)
     code: str = Field(min_length=10, max_length=2048)
     locale: Literal["pl", "en"] = "pl"
+    # Checkbox z rejestracji. Z ekranu logowania False — wtedy akceptacja na ekranie w aplikacji
+    accept_terms: bool = False
 
 
 class UserUpdateRequest(BaseModel):
@@ -73,6 +78,10 @@ class UserResponse(BaseModel):
     is_superadmin: bool = False
     has_password: bool = True
     google_linked: bool = False
+    # False = trzeba pokazać ekran akceptacji (nowe konto z Google albo nowa wersja Regulaminu)
+    terms_accepted: bool = False
+    # Ostatnio zaakceptowana wersja (None = nigdy) — frontend rozróżnia „pierwsza akceptacja” i „nowa wersja”
+    terms_version: str | None = None
     created_at: datetime
 
 

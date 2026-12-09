@@ -16,6 +16,8 @@ class AdminUserItem(BaseModel):
     must_change_password: bool
     is_superadmin: bool
     is_deleted: bool = False
+    terms_accepted_at: datetime | None = None
+    terms_version: str | None = None
     created_at: datetime
     groups_count: int
 

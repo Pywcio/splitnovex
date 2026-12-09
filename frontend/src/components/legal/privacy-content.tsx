@@ -44,7 +44,8 @@ export function PrivacyPl({ info }: { info: LegalInfo }) {
         <UL>
           <li>
             <B>Konto:</B> nazwa (imię lub pseudonim), adres e-mail, hasło — przechowywane wyłącznie jako
-            skrót kryptograficzny (Argon2), nigdy jawnie; wybrany język i ustawienia powiadomień.
+            skrót kryptograficzny (Argon2), nigdy jawnie; wybrany język, ustawienia powiadomień oraz data
+            i wersja zaakceptowanego Regulaminu.
           </li>
           {info.googleLogin && (
             <li>
@@ -241,7 +242,8 @@ export function PrivacyEn({ info }: { info: LegalInfo }) {
         <UL>
           <li>
             <B>Account:</B> name (or nickname), e-mail address, password — stored only as a cryptographic hash
-            (Argon2), never in plain text; preferred language and notification settings.
+            (Argon2), never in plain text; preferred language, notification settings and the date and version of
+            the accepted Terms.
           </li>
           {info.googleLogin && (
             <li>

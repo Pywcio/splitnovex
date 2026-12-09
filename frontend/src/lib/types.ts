@@ -186,6 +186,8 @@ export interface AdminUserItem {
   must_change_password: boolean;
   is_superadmin: boolean;
   is_deleted?: boolean;
+  terms_accepted_at?: string | null;
+  terms_version?: string | null;
   created_at: string;
   groups_count: number;
 }

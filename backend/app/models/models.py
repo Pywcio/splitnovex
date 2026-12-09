@@ -106,6 +106,9 @@ class User(Base):
     pending_password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Ustawienia powiadomień e-mail: {klucz: bool}; brak klucza = włączone
     notification_prefs: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    # Akceptacja Regulaminu: kiedy i którą wersję (dowód zawarcia umowy). NULL = jeszcze nie zaakceptował
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    terms_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # Konto usunięte (zanonimizowane) — zostaje tylko jako „Usunięte konto” w historii grup
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -114,6 +117,21 @@ class User(Base):
     @property
     def google_linked(self) -> bool:
         return self.google_sub is not None
+
+    @property
+    def terms_accepted(self) -> bool:
+        """Czy zaakceptował AKTUALNĄ wersję Regulaminu (po zmianie wersji — znowu False)."""
+        from app.core.legal import TERMS_VERSION
+
+        return self.terms_version == TERMS_VERSION
+
+    def accept_terms(self) -> None:
+        from datetime import timezone as _tz
+
+        from app.core.legal import TERMS_VERSION
+
+        self.terms_accepted_at = datetime.now(_tz.utc)
+        self.terms_version = TERMS_VERSION
 
     @property
     def is_superadmin(self) -> bool:

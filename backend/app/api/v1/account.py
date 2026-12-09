@@ -15,7 +15,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_verified_user
+from app.api.deps import get_current_user, get_verified_user
 from app.api.v1.auth import RESEND_COOLDOWN_SECONDS, _create_verification_code, _verify_user_code
 from app.core.config import settings
 from app.core.database import get_db
@@ -125,6 +125,16 @@ def start_email_change(
     db.commit()
     background_tasks.add_task(send_email_change_code_email, new_email, user.name, raw_code, user.locale)
     return PendingChangeResponse(sent_to=new_email)
+
+
+@router.post("/terms/accept", response_model=UserResponse)
+def accept_terms(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Akceptacja aktualnej wersji Regulaminu (ekran w aplikacji: konto z Google lub nowa wersja)."""
+    if not user.terms_accepted:
+        user.accept_terms()
+        db.commit()
+        db.refresh(user)
+    return UserResponse.model_validate(user)
 
 
 @router.post("/email/confirm", response_model=UserResponse)

@@ -25,7 +25,8 @@ interface AuthContextValue {
     name: string,
     email: string,
     password: string,
-    locale: string
+    locale: string,
+    acceptTerms: boolean
   ) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -38,7 +39,12 @@ interface AuthContextValue {
   /** Nowe tokeny + użytkownik (np. po zmianie hasła, która wylogowuje inne urządzenia) */
   applyAuthResponse: (res: AuthResponse) => void;
   /** credential = ID token (gotowy przycisk Google), code = kod autoryzacyjny (własny przycisk) */
-  loginWithGoogle: (proof: { credential: string } | { code: string }, locale: string) => Promise<void>;
+  /** acceptTerms = zaznaczony checkbox Regulaminu na ekranie rejestracji */
+  loginWithGoogle: (
+    proof: { credential: string } | { code: string },
+    locale: string,
+    acceptTerms?: boolean
+  ) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -85,10 +91,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loginWithGoogle = useCallback(
-    async (proof: { credential: string } | { code: string }, locale: string) => {
+    async (proof: { credential: string } | { code: string }, locale: string, acceptTerms = false) => {
     const res = await apiFetch<AuthResponse>(
       "code" in proof ? "/auth/google/code" : "/auth/google",
-      { method: "POST", body: JSON.stringify({ ...proof, locale }) },
+      { method: "POST", body: JSON.stringify({ ...proof, locale, accept_terms: acceptTerms }) },
       false
     );
     setTokens(res.access_token, res.refresh_token);
@@ -98,12 +104,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const register = useCallback(
-    async (name: string, email: string, password: string, locale: string) => {
+    async (name: string, email: string, password: string, locale: string, acceptTerms: boolean) => {
       const res = await apiFetch<AuthResponse>(
         "/auth/register",
         {
           method: "POST",
-          body: JSON.stringify({ name, email, password, locale }),
+          body: JSON.stringify({ name, email, password, locale, accept_terms: acceptTerms }),
         },
         false
       );

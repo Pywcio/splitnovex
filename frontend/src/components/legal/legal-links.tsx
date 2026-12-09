@@ -26,24 +26,48 @@ export function LegalLinks({ className = "" }: { className?: string }) {
   );
 }
 
-/** Zdanie o akceptacji dokumentów — pod formularzem rejestracji/logowania (także przez Google) */
-export function LegalConsent() {
+/**
+ * Checkbox akceptacji Regulaminu (rejestracja i ekran akceptacji w aplikacji).
+ * Nigdy nie jest zaznaczony z góry — zgoda musi być aktywnym działaniem użytkownika.
+ * Polityki prywatności się nie „akceptuje” (to informacja, nie umowa) — tylko potwierdza zapoznanie.
+ */
+export function TermsCheckbox({
+  checked,
+  onChange,
+  invalid = false,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  invalid?: boolean;
+}) {
   const t = useTranslations("legal");
-  const cls = "text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)]";
+  const cls = "text-[var(--text-primary)] underline underline-offset-4 hover:opacity-80";
   return (
-    <p className="text-center text-[11px] leading-relaxed text-[var(--text-muted)]">
-      {t.rich("consent", {
-        terms: (chunks) => (
-          <Link href="/terms" className={cls}>
-            {chunks}
-          </Link>
-        ),
-        privacy: (chunks) => (
-          <Link href="/privacy" className={cls}>
-            {chunks}
-          </Link>
-        ),
-      })}
-    </p>
+    <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+      <input
+        type="checkbox"
+        aria-required="true"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-invalid={invalid}
+        className={`mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded accent-[var(--accent-primary)] ${
+          invalid ? "outline outline-2 outline-offset-1 outline-[var(--negative)]" : ""
+        }`}
+      />
+      <span>
+        {t.rich("acceptLabel", {
+          terms: (chunks) => (
+            <Link href="/terms" target="_blank" className={cls}>
+              {chunks}
+            </Link>
+          ),
+          privacy: (chunks) => (
+            <Link href="/privacy" target="_blank" className={cls}>
+              {chunks}
+            </Link>
+          ),
+        })}
+      </span>
+    </label>
   );
 }

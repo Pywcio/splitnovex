@@ -4,13 +4,14 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
-import { LegalConsent } from "@/components/legal/legal-links";
+import { TermsCheckbox } from "@/components/legal/legal-links";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api";
 
 export default function RegisterPage() {
   const t = useTranslations("auth");
+  const tLegal = useTranslations("legal");
   const locale = useLocale();
   const { register } = useAuth();
   const router = useRouter();
@@ -18,16 +19,22 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [termsMissing, setTermsMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!acceptTerms) {
+      setTermsMissing(true);
+      return;
+    }
     setSubmitting(true);
 
     try {
-      await register(name, email, password, locale);
+      await register(name, email, password, locale, acceptTerms);
       router.replace("/verify-email");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -117,6 +124,22 @@ export default function RegisterPage() {
             />
           </div>
 
+          <div className="space-y-1.5 pt-1">
+            <TermsCheckbox
+              checked={acceptTerms}
+              invalid={termsMissing && !acceptTerms}
+              onChange={(v) => {
+                setAcceptTerms(v);
+                if (v) setTermsMissing(false);
+              }}
+            />
+            {termsMissing && !acceptTerms && (
+              <p role="alert" className="pl-6.5 text-[11px] text-[var(--negative)]">
+                {tLegal("acceptRequired")}
+              </p>
+            )}
+          </div>
+
           <button
             type="submit"
             disabled={submitting}
@@ -126,9 +149,14 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <GoogleSignIn mode="signup" />
-
-        <LegalConsent />
+        <GoogleSignIn
+          mode="signup"
+          acceptTerms={acceptTerms}
+          beforeStart={() => {
+            if (!acceptTerms) setTermsMissing(true);
+            return acceptTerms;
+          }}
+        />
 
         <p className="text-center text-xs text-[var(--text-secondary)]">
           {t("hasAccount")}{" "}

@@ -10,6 +10,10 @@ export interface User {
   /** false = konto założone przez Google, hasła nikt nie zna (można je ustawić w Ustawieniach) */
   has_password?: boolean;
   google_linked?: boolean;
+  /** false = trzeba zaakceptować (aktualną wersję) Regulaminu — ekran w AppShell */
+  terms_accepted?: boolean;
+  /** ostatnio zaakceptowana wersja Regulaminu (null = nigdy) */
+  terms_version?: string | null;
   created_at: string;
 }
 
