@@ -13,6 +13,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,7 @@ from app.schemas.admin import (
     AdminUserList,
 )
 from app.services.balances import user_net_balance
+from app.services.user_export import build_user_export
 from app.services.email_service import (
     send_admin_message_email,
     send_password_change_required_email,
@@ -150,6 +152,25 @@ def get_user(user_id: uuid.UUID, admin: User = Depends(get_superadmin), db: Sess
         )
     groups.sort(key=lambda x: x.name.lower())
     return AdminUserDetail(**_user_item(db, user, len(groups)).model_dump(), groups=groups)
+
+
+@router.get("/users/{user_id}/export")
+def export_user_data(user_id: uuid.UUID, admin: User = Depends(get_superadmin), db: Session = Depends(get_db)):
+    """
+    Wszystkie dane o użytkowniku w JSON (do pobrania jako plik) — np. na żądanie organów
+    ścigania albo prośbę użytkownika o kopię danych. Każde pobranie trafia do śladu audytowego.
+    """
+    user = _get_user(db, user_id)
+    data = build_user_export(db, user, admin.email)
+    audit.info("%s EXPORT %s (%s)", admin.email, user.email, user.id)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return JSONResponse(
+        content=data,
+        headers={
+            "Content-Disposition": f'attachment; filename="splitnovex-user-{user.id}-{stamp}.json"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.patch("/users/{user_id}/name", response_model=AdminUserItem)

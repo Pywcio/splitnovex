@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Ban, Check, ChevronRight, KeyRound, Mail, MailCheck, MailWarning, Pencil, Search, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Unlock, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronRight, Download, KeyRound, Mail, MailCheck, MailWarning, Pencil, Search, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Unlock, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Toggle } from "@/components/toggle";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -182,6 +182,31 @@ export function AdminUserView({
       await apiFetch(`/admin/users/${userId}/${path}`, { method: "POST" });
       await load();
       setMsg({ type: "ok", text: t(okKey) });
+    } catch (err) {
+      setMsg({ type: "err", text: errorText(t, err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Wszystkie dane użytkownika jako plik JSON (np. na żądanie organów ścigania) */
+  async function exportData() {
+    if (!window.confirm(t("confirmExport", { email: user?.email ?? "" }))) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const data = await apiFetch<unknown>(`/admin/users/${userId}/export`);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+      a.href = url;
+      a.download = `splitnovex-user-${userId}-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMsg({ type: "ok", text: t("okExported") });
     } catch (err) {
       setMsg({ type: "err", text: errorText(t, err) });
     } finally {
@@ -374,6 +399,9 @@ export function AdminUserView({
                   ))}
                 <button type="button" disabled={busy} onClick={() => setMailOpen((v) => !v)} className={btn}>
                   <Mail className="h-3.5 w-3.5" /> {t("sendEmail")}
+                </button>
+                <button type="button" disabled={busy} onClick={exportData} className={btn}>
+                  <Download className="h-3.5 w-3.5" /> {t("exportData")}
                 </button>
               </div>
             )}
