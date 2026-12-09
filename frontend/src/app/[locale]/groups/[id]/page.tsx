@@ -283,7 +283,7 @@ export default function GroupDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Lewa / główna kolumna: Zakładki Wydatki & Rozliczenia */}
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           {expenseNeedsApproval && (
             <p className="rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
               {tExp("approvalModeHint")}
@@ -299,10 +299,10 @@ export default function GroupDetailPage() {
               onClose={() => setNotice(null)}
             />
           )}
-          <div className="flex gap-1 border-b border-[var(--border-default)]">
+          <div className="flex gap-1 overflow-x-auto border-b border-[var(--border-default)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               onClick={() => setActiveTab("expenses")}
-              className={`cursor-pointer border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+              className={`shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
                 activeTab === "expenses"
                   ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                   : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -312,7 +312,7 @@ export default function GroupDetailPage() {
             </button>
             <button
               onClick={() => setActiveTab("balances")}
-              className={`cursor-pointer border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+              className={`shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
                 activeTab === "balances"
                   ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                   : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -327,7 +327,7 @@ export default function GroupDetailPage() {
             </button>
             <button
               onClick={() => setActiveTab("requests")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
                 activeTab === "requests"
                   ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                   : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -343,7 +343,7 @@ export default function GroupDetailPage() {
             </button>
             <button
               onClick={() => setActiveTab("settings")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
                 activeTab === "settings"
                   ? "border-[var(--accent-primary)] text-[var(--text-primary)]"
                   : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -491,7 +491,7 @@ export default function GroupDetailPage() {
         </div>
 
         {/* Prawa kolumna: Uczestnicy i Zaproszenia */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <section className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               {t("membersSection")} ({group.members.length})
