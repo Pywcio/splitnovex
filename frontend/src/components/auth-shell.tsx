@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -137,6 +138,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
           {children}
         </div>
+        <LegalLinks className="mt-10" />
       </div>
     </div>
   );

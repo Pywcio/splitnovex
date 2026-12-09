@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { THEME_COLORS, themeInitScript } from "@/lib/theme";
 import { AuthProvider } from "@/context/auth-context";
+import { CookieNotice } from "@/components/legal/cookie-notice";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
@@ -82,6 +83,7 @@ export default async function LocaleLayout({
       <body className="min-h-screen antialiased selection:bg-[var(--selection-bg)] selection:text-[var(--selection-fg)]">
         <NextIntlClientProvider messages={messages}>
           <AuthProvider>{children}</AuthProvider>
+          <CookieNotice />
         </NextIntlClientProvider>
       </body>
     </html>

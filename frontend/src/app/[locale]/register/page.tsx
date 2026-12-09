@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
+import { LegalConsent } from "@/components/legal/legal-links";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api";
@@ -126,6 +127,8 @@ export default function RegisterPage() {
         </form>
 
         <GoogleSignIn mode="signup" />
+
+        <LegalConsent />
 
         <p className="text-center text-xs text-[var(--text-secondary)]">
           {t("hasAccount")}{" "}

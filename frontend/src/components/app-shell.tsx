@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, Shield, Users, Wallet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandMark } from "@/components/auth-shell";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
@@ -143,6 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main content (z marginesem dolnym pod mobilne menu) */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
         {children}
+        <LegalLinks className="mt-16 border-t border-[var(--border-default)] pt-6" />
       </main>
 
       {/* Mobile Bottom Navigation */}

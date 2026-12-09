@@ -488,5 +488,17 @@
         "desc": "A member wants to invite someone by email."
       }
     }
+  },
+  "legal": {
+    "privacyTitle": "Privacy Policy",
+    "termsTitle": "Terms of Service",
+    "cookiesLink": "Cookies",
+    "footerLabel": "Legal documents",
+    "backToApp": "Back to the app",
+    "lastUpdated": "Last updated: {date}",
+    "consent": "By creating an account or signing in (including with Google), you accept the <terms>Terms of Service</terms> and confirm you have read the <privacy>Privacy Policy</privacy>.",
+    "cookieNotice": "We only use strictly necessary cookies and browser storage — for sign-in, language and theme. No ads, no tracking.",
+    "cookieOk": "Got it",
+    "learnMore": "Details"
   }
 }

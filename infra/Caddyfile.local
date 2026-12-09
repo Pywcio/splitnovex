@@ -1,0 +1,11 @@
+# Lokalny reverse proxy do testów (http://localhost:8080).
+# Frontend woła API pod względnym /api/v1, więc oba serwisy muszą być pod jednym adresem —
+# tak samo jak na produkcji. Uruchomienie: patrz README.md → "Uruchomienie lokalne".
+:8080 {
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8002
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3002
+	}
+}

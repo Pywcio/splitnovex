@@ -1,8 +1,17 @@
+# Rotacja logów: max 3 pliki po 10 MB na kontener. Logi zawierają adresy IP (dane osobowe),
+# więc nie mogą rosnąć bez końca — RODO wymaga ograniczenia czasu przechowywania.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
     container_name: splitvex-db
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -23,6 +32,7 @@ services:
       dockerfile: Dockerfile
     container_name: splitvex-backend
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       db:
         condition: service_healthy
@@ -55,8 +65,18 @@ services:
       dockerfile: Dockerfile
     container_name: splitvex-frontend
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       - backend
+    # Dane do Polityki prywatności / Regulaminu i adres do sitemap — czytane w czasie działania
+    environment:
+      SITE_URL: ${FRONTEND_URL}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      LEGAL_CONTROLLER_NAME: ${LEGAL_CONTROLLER_NAME:-}
+      LEGAL_CONTROLLER_ADDRESS: ${LEGAL_CONTROLLER_ADDRESS:-}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+      LEGAL_HOSTING_PROVIDER: ${LEGAL_HOSTING_PROVIDER:-}
+      LEGAL_EMAIL_PROVIDER: ${LEGAL_EMAIL_PROVIDER:-}
     ports:
       - "127.0.0.1:3002:3000"
     networks:

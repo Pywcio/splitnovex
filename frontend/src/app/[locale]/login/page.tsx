@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
+import { LegalConsent } from "@/components/legal/legal-links";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
@@ -128,6 +129,8 @@ export default function LoginPage() {
         </form>
 
         <GoogleSignIn mode="signin" />
+
+        <LegalConsent />
 
         <p className="text-center text-xs text-[var(--text-secondary)]">
           {t("noAccount")}{" "}

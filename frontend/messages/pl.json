@@ -488,5 +488,17 @@
         "desc": "Członek chce zaprosić kogoś po adresie e-mail."
       }
     }
+  },
+  "legal": {
+    "privacyTitle": "Polityka prywatności",
+    "termsTitle": "Regulamin",
+    "cookiesLink": "Pliki cookie",
+    "footerLabel": "Dokumenty prawne",
+    "backToApp": "Wróć do aplikacji",
+    "lastUpdated": "Ostatnia aktualizacja: {date}",
+    "consent": "Zakładając konto lub logując się (także przez Google), akceptujesz <terms>Regulamin</terms> i potwierdzasz zapoznanie się z <privacy>Polityką prywatności</privacy>.",
+    "cookieNotice": "Używamy tylko niezbędnych plików cookie i pamięci przeglądarki — do logowania, języka i motywu. Bez reklam i śledzenia.",
+    "cookieOk": "Rozumiem",
+    "learnMore": "Szczegóły"
   }
 }
