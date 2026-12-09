@@ -136,12 +136,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main content (z marginesem dolnym pod mobilne menu) */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
         {children}
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed right-0 bottom-0 left-0 z-20 grid h-14 grid-cols-3 border-t border-[var(--border-default)] bg-[var(--bg-surface)] sm:hidden">
+      <nav className="fixed right-0 bottom-0 left-0 z-20 grid h-[calc(3.5rem+env(safe-area-inset-bottom))] grid-cols-3 pb-[env(safe-area-inset-bottom)] border-t border-[var(--border-default)] bg-[var(--bg-surface)] sm:hidden">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (

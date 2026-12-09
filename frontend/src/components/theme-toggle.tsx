@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Theme, THEME_STORAGE_KEY } from "@/lib/theme";
+import { Theme, THEME_COLORS, THEME_STORAGE_KEY } from "@/lib/theme";
 
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.classList.remove("dark", "light");
   root.classList.add(theme);
+  // Pasek statusu telefonu / przeglądarki w kolorze tła aplikacji
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[theme]);
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
@@ -22,7 +24,10 @@ export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
-    setTheme(document.documentElement.classList.contains("light") ? "light" : "dark");
+    const current: Theme = document.documentElement.classList.contains("light") ? "light" : "dark";
+    setTheme(current);
+    // Next.js może odtworzyć <meta name="theme-color"> przy nawigacji — ustawiamy go ponownie
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[current]);
   }, []);
 
   function toggle() {
