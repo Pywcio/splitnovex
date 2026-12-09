@@ -79,16 +79,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  // Zakładka panelu admina tylko dla głównego admina. Panel działa wyłącznie na
-  // subdomenie admin.* (mTLS) — z głównej domeny prowadzimy tam pełnym adresem.
+  // Zakładka panelu admina tylko dla głównego admina i tylko na subdomenie admin.*
+  // (za mTLS). Na zwykłej domenie konto admina wygląda jak każde inne — nie zdradzamy,
+  // że panel w ogóle istnieje.
   const onAdminHost = window.location.hostname.startsWith("admin.");
-  const adminPath = locale === "pl" ? "/admin" : `/${locale}/admin`;
-  const adminItem = user.is_superadmin
+  const adminItem =
+    user.is_superadmin && onAdminHost
     ? {
-        href: onAdminHost
-          ? "/admin"
-          : `${window.location.protocol}//admin.${window.location.host}${adminPath}`,
-        external: !onAdminHost,
+        href: "/admin",
         label: tNav("admin"),
         icon: Shield,
         active: pathname.startsWith("/admin"),
@@ -110,9 +108,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <nav className="hidden items-center gap-1 sm:flex">
               {allItems.map((item) => {
                 const Icon = item.icon;
-                const LinkTag = "external" in item && item.external ? "a" : Link;
                 return (
-                  <LinkTag
+                  <Link
                     key={item.href}
                     href={item.href}
                     className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
@@ -128,7 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {item.badge}
                       </span>
                     )}
-                  </LinkTag>
+                  </Link>
                 );
               })}
             </nav>
@@ -165,9 +162,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         {allItems.map((item) => {
           const Icon = item.icon;
-          const LinkTag = "external" in item && item.external ? "a" : Link;
           return (
-            <LinkTag
+            <Link
               key={item.href}
               href={item.href}
               className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
@@ -185,7 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
               <span>{item.label}</span>
-            </LinkTag>
+            </Link>
           );
         })}
       </nav>
