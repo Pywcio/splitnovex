@@ -29,6 +29,12 @@
     "emailTaken": "An account with this email already exists.",
     "genericError": "Something went wrong. Please try again.",
     "accountBlocked": "This account has been blocked by the administrator. If this is a mistake, contact us.",
+    "orDivider": "or",
+    "googleError": "Couldn't sign in with Google. Please try again.",
+    "googleContinue": "Continue with Google",
+    "googleConnecting": "Connecting to Google…",
+    "googleUnavailable": "Google isn't responding right now. Please try again in a moment.",
+    "googlePopupBlocked": "Your browser blocked the Google window. Allow pop-ups for this site and try again.",
     "forcedTitle": "Password change required",
     "forcedSubtitle": "The administrator requires a password change. We sent a code to {email} — enter it and set a new password.",
     "forgotPasswordLink": "Forgot password?",
@@ -51,7 +57,8 @@
     "changeEmail": "Change email",
     "backToLogin": "Back to sign in",
     "resetDoneTitle": "Password changed",
-    "resetDoneSubtitle": "You can now sign in with your new password."
+    "resetDoneSubtitle": "You can now sign in with your new password.",
+    "accountDeleted": "Your account has been permanently deleted. Thanks for using SplitNoVEX."
   },
   "nav": {
     "groups": "Groups",
@@ -61,7 +68,9 @@
     "language": "Language",
     "themeLight": "Switch to light theme",
     "themeDark": "Switch to dark theme",
-    "admin": "Admin"
+    "admin": "Admin",
+    "accountMenu": "Account menu",
+    "settings": "Settings"
   },
   "groups": {
     "title": "Your groups",
@@ -363,6 +372,121 @@
     "confirmRevokeAdmin": "Revoke {name}'s admin role in the group “{group}”?",
     "roleHint": "A group must always have at least one admin.",
     "errLastAdmin": "This is the group's only admin — make someone else admin first.",
-    "errGeneric": "Something went wrong. Please try again."
+    "errGeneric": "Something went wrong. Please try again.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "nameLabel": "Display name",
+    "rename": "Rename",
+    "okRenamed": "The display name has been changed.",
+    "badgeDeleted": "Deleted",
+    "errAccountDeleted": "This account has been deleted — its name can't be changed.",
+    "errNameInvalid": "The name must be 2 to 100 characters long."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Manage your profile, sign-in details and notifications.",
+    "profileTitle": "Profile",
+    "profileDesc": "This is how friends and group members see you.",
+    "nameLabel": "Display name",
+    "save": "Save",
+    "nameSaved": "Name saved.",
+    "emailTitle": "Email address",
+    "emailDesc": "Used for signing in and notifications.",
+    "googleLinked": "Linked with Google",
+    "changeEmail": "Change email",
+    "newEmailLabel": "New email address",
+    "currentPasswordLabel": "Current password",
+    "emailChangeHint": "We'll send a confirmation code to the new address and a notice to the current one.",
+    "sendCode": "Send code",
+    "confirmEmail": "Confirm change",
+    "emailChanged": "Your email address has been changed.",
+    "passwordTitle": "Password",
+    "passwordDesc": "After the change you'll be signed out on your other devices.",
+    "setPasswordTitle": "Set a password",
+    "setPasswordDesc": "This account was created with Google. Set a password to also sign in with your email.",
+    "newPasswordLabel": "New password",
+    "repeatPasswordLabel": "Repeat new password",
+    "passwordRule": "At least 8 characters.",
+    "changePassword": "Change password",
+    "setPassword": "Set password",
+    "forgotPassword": "Forgot your password?",
+    "confirmPassword": "Confirm password change",
+    "passwordChanged": "Password changed. Your other devices have been signed out.",
+    "notificationsTitle": "Email notifications",
+    "notificationsDesc": "Choose what you want to get emails about. You'll still see everything in the app.",
+    "securityEmailsNote": "Security emails (codes, password and email changes, account deletion) are always sent.",
+    "deleteTitle": "Delete account",
+    "deleteDesc": "Permanently deletes your account and personal data. This cannot be undone.",
+    "deleteButton": "Delete account forever",
+    "deleteBlocked": "Settle up in all groups first — deleting an account with open debts would leave others unable to settle:",
+    "owedToYou": "owed to you",
+    "youOwe": "you owe",
+    "close": "Close",
+    "deleteConsequence1": "Your name, email, password and Google link will be permanently deleted.",
+    "deleteConsequence2": "You'll leave all groups; groups where you're the only member will be deleted.",
+    "deleteConsequence3": "In other people's expense history you'll appear as \"Deleted account\" so their balances stay correct.",
+    "deleteConsequence4": "Your friends and pending invitations will be removed.",
+    "deleteUnderstand": "I understand the account can't be restored.",
+    "deleteForever": "Delete account forever",
+    "codeSent": "We sent a 6-digit code to <b>{email}</b>. The code is valid for 15 minutes.",
+    "codeLabel": "Code from the email",
+    "cancel": "Cancel",
+    "resend": "Resend code",
+    "resendIn": "Resend in {seconds}s",
+    "errWrongPassword": "Incorrect current password.",
+    "errSameEmail": "That's already your email address.",
+    "errEmailTaken": "This email address is already used by another account.",
+    "errInvalidEmail": "This email address can't be used.",
+    "errCooldown": "A code was just sent. Try again in {seconds}s.",
+    "errNoPending": "This change has expired or was already confirmed. Please start again.",
+    "errUnsettled": "You have an unsettled balance in one of your groups.",
+    "errTooManyAttempts": "Too many failed attempts. Request a new code.",
+    "errInvalidCode": "The code is invalid or has expired.",
+    "errValidation": "Please check the details you entered.",
+    "errPasswordMismatch": "Passwords don't match.",
+    "errGeneric": "Something went wrong. Please try again.",
+    "notif": {
+      "groupSocial": "Friends and groups",
+      "groupAdmin": "As a group admin",
+      "groupAdminDesc": "Member requests waiting for your approval.",
+      "allOn": "Turn all on",
+      "allOff": "Turn all off",
+      "friend_requests": {
+        "label": "Friend requests",
+        "desc": "When someone sends you a friend request."
+      },
+      "group_invitations": {
+        "label": "Group invitations",
+        "desc": "When someone invites you to a group."
+      },
+      "admin_expense_create": {
+        "label": "Request to add an expense",
+        "desc": "A member wants to add a new expense."
+      },
+      "admin_expense_update": {
+        "label": "Request to edit an expense",
+        "desc": "A member wants to change an existing expense."
+      },
+      "admin_expense_delete": {
+        "label": "Request to delete an expense",
+        "desc": "A member wants to delete an expense."
+      },
+      "admin_settlement_create": {
+        "label": "Request to add a settlement",
+        "desc": "A member wants to record a settlement."
+      },
+      "admin_settlement_delete": {
+        "label": "Request to delete a settlement",
+        "desc": "A member wants to remove a recorded settlement."
+      },
+      "admin_member_add": {
+        "label": "Request to add a member",
+        "desc": "A member wants to add a friend to the group."
+      },
+      "admin_member_invite": {
+        "label": "Request to invite by email",
+        "desc": "A member wants to invite someone by email."
+      }
+    }
   }
 }

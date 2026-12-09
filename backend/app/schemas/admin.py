@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.models.models import GroupRole
 
@@ -15,6 +15,7 @@ class AdminUserItem(BaseModel):
     is_blocked: bool
     must_change_password: bool
     is_superadmin: bool
+    is_deleted: bool = False
     created_at: datetime
     groups_count: int
 
@@ -57,6 +58,18 @@ class AdminGroupDetail(BaseModel):
     only_admin_can_invite: bool
     only_admin_can_edit_expenses: bool
     members: list[AdminGroupMember]
+
+
+class AdminRenameRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def _normalize(cls, v: str) -> str:
+        v = " ".join(v.split())  # jak w Ustawieniach: bez zbędnych spacji
+        if len(v) < 2:
+            raise ValueError("Name must have at least 2 characters")
+        return v
 
 
 class AdminEmailRequest(BaseModel):

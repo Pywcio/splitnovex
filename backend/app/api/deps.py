@@ -44,6 +44,8 @@ def token_still_valid(user: User, payload: dict) -> bool:
     JWT jest bezstanowy, więc „wylogowanie wszędzie” robimy znacznikiem czasu:
     token wydany (iat) przed user.tokens_valid_after jest odrzucany.
     """
+    if user.deleted_at is not None:
+        return False  # usunięte konto — żaden token już nie działa
     if user.tokens_valid_after is None:
         return True
     iat = payload.get("iat")

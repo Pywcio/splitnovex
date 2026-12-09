@@ -36,6 +36,7 @@ from app.services import group_actions as actions
 from app.services.balances import user_net_balance
 from app.services.group_requests import create_request, needs_approval, pending_count
 from app.services.email_service import frontend_link, send_group_invitation_email
+from app.services.notifications import GROUP_INVITATIONS, wants_email
 
 router = APIRouter(prefix="/groups", tags=["Groups"])
 
@@ -55,9 +56,12 @@ def _queue_invitation_emails(
     if not invitations:
         return
     emails = {inv.email for inv in invitations}
-    locales = dict(db.execute(select(User.email, User.locale).where(User.email.in_(emails))).all())
+    users = {u.email: u for u in db.scalars(select(User).where(User.email.in_(emails))).all()}
     for inv in invitations:
-        locale = locales.get(inv.email, inviter.locale)
+        invitee = users.get(inv.email)
+        if invitee is not None and not wants_email(invitee, GROUP_INVITATIONS):
+            continue  # ma konto i wyłączył te maile — zaproszenie zobaczy w aplikacji
+        locale = invitee.locale if invitee else inviter.locale
         background_tasks.add_task(
             send_group_invitation_email,
             inv.email,

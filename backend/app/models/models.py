@@ -69,6 +69,9 @@ class RequestStatus(str, enum.Enum):
 class CodePurpose(str, enum.Enum):
     EMAIL_VERIFY = "EMAIL_VERIFY"
     PASSWORD_RESET = "PASSWORD_RESET"
+    EMAIL_CHANGE = "EMAIL_CHANGE"  # kod wysłany na NOWY adres
+    PASSWORD_CHANGE = "PASSWORD_CHANGE"  # potwierdzenie zmiany hasła z ustawień
+    ACCOUNT_DELETE = "ACCOUNT_DELETE"  # potwierdzenie trwałego usunięcia konta
 
 
 class User(Base):
@@ -85,6 +88,9 @@ class User(Base):
     locale: Mapped[str] = mapped_column(String(5), default="pl", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    # Stały identyfikator konta Google („sub” z ID tokenu) — nie zmienia się, w przeciwieństwie do e-maila
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
+
     # Zarządzane z panelu głównego admina
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     must_change_password: Mapped[bool] = mapped_column(
@@ -93,7 +99,21 @@ class User(Base):
     # Tokeny JWT wydane przed tą chwilą są nieważne (blokada, wymuszona zmiana hasła, reset)
     tokens_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Czy użytkownik zna swoje hasło (konto założone przez Google ma losowe, nieznane nikomu)
+    has_password: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    # Zmiany czekające na potwierdzenie kodem z maila
+    pending_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    pending_password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Ustawienia powiadomień e-mail: {klucz: bool}; brak klucza = włączone
+    notification_prefs: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    # Konto usunięte (zanonimizowane) — zostaje tylko jako „Usunięte konto” w historii grup
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     group_memberships: Mapped[list["GroupMember"]] = relationship(back_populates="user")
+
+    @property
+    def google_linked(self) -> bool:
+        return self.google_sub is not None
 
     @property
     def is_superadmin(self) -> bool:

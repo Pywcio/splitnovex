@@ -20,6 +20,7 @@ from app.models.models import (
 )
 from app.schemas.expenses import ExpenseCreateRequest
 from app.services.email_service import frontend_link, send_group_request_email
+from app.services.notifications import ADMIN_REQUEST_KEYS, wants_email
 from app.services.split_engine import ShareSpec, calculate_expense_shares
 
 EXPENSE_REQUEST_TYPES = {
@@ -310,6 +311,8 @@ def create_request(
         .where(GroupMember.group_id == group.id, GroupMember.role == GroupRole.ADMIN)
     ).all()
     for admin in admins:
+        if not wants_email(admin, ADMIN_REQUEST_KEYS[request_type]):
+            continue  # admin wyłączył maile o tym typie próśb (prośbę i tak widzi w grupie)
         background_tasks.add_task(
             send_group_request_email,
             admin.email,

@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     SMTP_USE_TLS: bool = True
     RESEND_API_KEY: str = ""
 
+    # Logowanie przez Google (Client ID z Google Cloud Console). Puste = przycisk ukryty.
+    GOOGLE_CLIENT_ID: str = ""
+    # Client Secret — potrzebny do wymiany kodu na tokeny (własny przycisk). SEKRET: tylko w .env.
+    GOOGLE_CLIENT_SECRET: str = ""
+
     # Główni administratorzy platformy (lista e-maili po przecinku, z .env)
     SUPERADMIN_EMAILS: str = ""
     # Sekret, który dokleja WYŁĄCZNIE Caddy na subdomenie admina (za mTLS).

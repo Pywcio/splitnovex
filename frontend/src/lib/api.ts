@@ -7,6 +7,9 @@ export interface User {
   locale: string;
   is_email_verified: boolean;
   is_superadmin?: boolean;
+  /** false = konto założone przez Google, hasła nikt nie zna (można je ustawić w Ustawieniach) */
+  has_password?: boolean;
+  google_linked?: boolean;
   created_at: string;
 }
 

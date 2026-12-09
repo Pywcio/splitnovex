@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AuthShell } from "@/components/auth-shell";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { useAuth } from "@/context/auth-context";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError, FORCED_CHANGE_EMAIL_KEY } from "@/lib/api";
@@ -16,6 +17,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [accountDeleted, setAccountDeleted] = useState(false);
+
+  // Po usunięciu konta Ustawienia kierują tu z ?deleted=1 — pokazujemy potwierdzenie
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("deleted") === "1") setAccountDeleted(true);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,6 +62,11 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {accountDeleted && !error && (
+            <div role="status" className="rounded-md border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+              {t("accountDeleted")}
+            </div>
+          )}
           {error && (
             <div className="rounded-md border border-[var(--negative-border)] bg-[var(--negative-bg)] px-3 py-2.5 text-xs text-[var(--negative-text)]">
               {error}
@@ -114,6 +126,8 @@ export default function LoginPage() {
             {submitting ? t("loading") : t("loginButton")}
           </button>
         </form>
+
+        <GoogleSignIn mode="signin" />
 
         <p className="text-center text-xs text-[var(--text-secondary)]">
           {t("noAccount")}{" "}

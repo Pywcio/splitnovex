@@ -185,6 +185,7 @@ export interface AdminUserItem {
   is_blocked: boolean;
   must_change_password: boolean;
   is_superadmin: boolean;
+  is_deleted?: boolean;
   created_at: string;
   groups_count: number;
 }

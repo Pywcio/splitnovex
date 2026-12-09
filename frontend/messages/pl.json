@@ -29,6 +29,12 @@
     "emailTaken": "Konto z tym adresem e-mail już istnieje.",
     "genericError": "Wystąpił błąd. Spróbuj ponownie.",
     "accountBlocked": "To konto zostało zablokowane przez administratora. Jeśli to pomyłka, napisz do nas.",
+    "orDivider": "lub",
+    "googleError": "Nie udało się zalogować przez Google. Spróbuj ponownie.",
+    "googleContinue": "Kontynuuj z Google",
+    "googleConnecting": "Łączenie z Google…",
+    "googleUnavailable": "Google chwilowo nie odpowiada. Spróbuj ponownie za chwilę.",
+    "googlePopupBlocked": "Przeglądarka zablokowała okienko Google. Zezwól na wyskakujące okna dla tej strony i spróbuj ponownie.",
     "forcedTitle": "Wymagana zmiana hasła",
     "forcedSubtitle": "Administrator wymaga zmiany hasła. Wysłaliśmy kod na {email} — wpisz go i ustaw nowe hasło.",
     "forgotPasswordLink": "Nie pamiętasz hasła?",
@@ -51,7 +57,8 @@
     "changeEmail": "Zmień e-mail",
     "backToLogin": "Wróć do logowania",
     "resetDoneTitle": "Hasło zmienione",
-    "resetDoneSubtitle": "Możesz teraz zalogować się nowym hasłem."
+    "resetDoneSubtitle": "Możesz teraz zalogować się nowym hasłem.",
+    "accountDeleted": "Twoje konto zostało trwale usunięte. Dziękujemy, że korzystałeś(-aś) z SplitNoVEX."
   },
   "nav": {
     "groups": "Grupy",
@@ -61,7 +68,9 @@
     "language": "Język",
     "themeLight": "Włącz jasny motyw",
     "themeDark": "Włącz ciemny motyw",
-    "admin": "Admin"
+    "admin": "Admin",
+    "accountMenu": "Menu konta",
+    "settings": "Ustawienia"
   },
   "groups": {
     "title": "Twoje grupy",
@@ -363,6 +372,121 @@
     "confirmRevokeAdmin": "Odebrać {name} rolę admina w grupie „{group}”?",
     "roleHint": "Grupa musi mieć co najmniej jednego admina.",
     "errLastAdmin": "To jedyny admin tej grupy — najpierw nadaj admina komuś innemu.",
-    "errGeneric": "Wystąpił błąd. Spróbuj ponownie."
+    "errGeneric": "Wystąpił błąd. Spróbuj ponownie.",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "nameLabel": "Nazwa użytkownika",
+    "rename": "Zmień nazwę",
+    "okRenamed": "Nazwa użytkownika została zmieniona.",
+    "badgeDeleted": "Usunięte",
+    "errAccountDeleted": "To konto zostało usunięte — nie można zmienić jego nazwy.",
+    "errNameInvalid": "Nazwa musi mieć od 2 do 100 znaków."
+  },
+  "settings": {
+    "title": "Ustawienia",
+    "subtitle": "Zarządzaj profilem, danymi logowania i powiadomieniami.",
+    "profileTitle": "Profil",
+    "profileDesc": "Tak widzą Cię znajomi i członkowie grup.",
+    "nameLabel": "Nazwa użytkownika",
+    "save": "Zapisz",
+    "nameSaved": "Nazwa zapisana.",
+    "emailTitle": "Adres e-mail",
+    "emailDesc": "Służy do logowania i powiadomień.",
+    "googleLinked": "Konto połączone z Google",
+    "changeEmail": "Zmień e-mail",
+    "newEmailLabel": "Nowy adres e-mail",
+    "currentPasswordLabel": "Obecne hasło",
+    "emailChangeHint": "Na nowy adres wyślemy kod potwierdzający, a na obecny — informację o zmianie.",
+    "sendCode": "Wyślij kod",
+    "confirmEmail": "Potwierdź zmianę",
+    "emailChanged": "Adres e-mail został zmieniony.",
+    "passwordTitle": "Hasło",
+    "passwordDesc": "Po zmianie zostaniesz wylogowany(-a) na pozostałych urządzeniach.",
+    "setPasswordTitle": "Ustaw hasło",
+    "setPasswordDesc": "Konto założono przez Google. Ustaw hasło, aby logować się też adresem e-mail.",
+    "newPasswordLabel": "Nowe hasło",
+    "repeatPasswordLabel": "Powtórz nowe hasło",
+    "passwordRule": "Co najmniej 8 znaków.",
+    "changePassword": "Zmień hasło",
+    "setPassword": "Ustaw hasło",
+    "forgotPassword": "Nie pamiętasz hasła?",
+    "confirmPassword": "Potwierdź zmianę hasła",
+    "passwordChanged": "Hasło zostało zmienione. Inne urządzenia zostały wylogowane.",
+    "notificationsTitle": "Powiadomienia e-mail",
+    "notificationsDesc": "Wybierz, o czym chcesz dostawać maile. Wszystko nadal zobaczysz w aplikacji.",
+    "securityEmailsNote": "Maile bezpieczeństwa (kody, zmiana hasła i adresu e-mail, usunięcie konta) przychodzą zawsze.",
+    "deleteTitle": "Usuń konto",
+    "deleteDesc": "Trwale usuwa konto i dane osobowe. Tej operacji nie da się cofnąć.",
+    "deleteButton": "Usuń konto na zawsze",
+    "deleteBlocked": "Najpierw rozlicz się we wszystkich grupach — usunięcie konta z długami zostawiłoby innych bez możliwości rozliczenia:",
+    "owedToYou": "winni Ci",
+    "youOwe": "jesteś winien(-na)",
+    "close": "Zamknij",
+    "deleteConsequence1": "Twoje imię, e-mail, hasło i powiązanie z Google zostaną trwale usunięte.",
+    "deleteConsequence2": "Opuścisz wszystkie grupy; grupy, w których jesteś sam(a), zostaną usunięte.",
+    "deleteConsequence3": "W historii wydatków innych osób będziesz widoczny(-a) jako „Usunięte konto”, żeby ich salda się zgadzały.",
+    "deleteConsequence4": "Znajomi i oczekujące zaproszenia zostaną usunięte.",
+    "deleteUnderstand": "Rozumiem, że konta nie da się przywrócić.",
+    "deleteForever": "Usuń konto na zawsze",
+    "codeSent": "Wysłaliśmy 6-cyfrowy kod na <b>{email}</b>. Kod jest ważny 15 minut.",
+    "codeLabel": "Kod z maila",
+    "cancel": "Anuluj",
+    "resend": "Wyślij kod ponownie",
+    "resendIn": "Wyślij ponownie za {seconds} s",
+    "errWrongPassword": "Nieprawidłowe obecne hasło.",
+    "errSameEmail": "To już jest Twój adres e-mail.",
+    "errEmailTaken": "Ten adres e-mail jest już zajęty przez inne konto.",
+    "errInvalidEmail": "Nie można użyć tego adresu e-mail.",
+    "errCooldown": "Kod został wysłany przed chwilą. Spróbuj ponownie za {seconds} s.",
+    "errNoPending": "Ta zmiana wygasła lub została już potwierdzona. Zacznij od nowa.",
+    "errUnsettled": "Masz nierozliczone saldo w którejś z grup.",
+    "errTooManyAttempts": "Zbyt wiele błędnych prób. Poproś o nowy kod.",
+    "errInvalidCode": "Kod jest nieprawidłowy lub wygasł.",
+    "errValidation": "Sprawdź poprawność wpisanych danych.",
+    "errPasswordMismatch": "Hasła nie są takie same.",
+    "errGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
+    "notif": {
+      "groupSocial": "Znajomi i grupy",
+      "groupAdmin": "Jako admin grupy",
+      "groupAdminDesc": "Prośby członków, które czekają na Twoją akceptację.",
+      "allOn": "Włącz wszystkie",
+      "allOff": "Wyłącz wszystkie",
+      "friend_requests": {
+        "label": "Zaproszenia do znajomych",
+        "desc": "Gdy ktoś zaprosi Cię do znajomych."
+      },
+      "group_invitations": {
+        "label": "Zaproszenia do grup",
+        "desc": "Gdy ktoś zaprosi Cię do grupy."
+      },
+      "admin_expense_create": {
+        "label": "Prośba o dodanie wydatku",
+        "desc": "Członek chce dodać nowy wydatek."
+      },
+      "admin_expense_update": {
+        "label": "Prośba o edycję wydatku",
+        "desc": "Członek chce zmienić istniejący wydatek."
+      },
+      "admin_expense_delete": {
+        "label": "Prośba o usunięcie wydatku",
+        "desc": "Członek chce usunąć wydatek."
+      },
+      "admin_settlement_create": {
+        "label": "Prośba o dodanie spłaty",
+        "desc": "Członek chce zapisać spłatę."
+      },
+      "admin_settlement_delete": {
+        "label": "Prośba o usunięcie spłaty",
+        "desc": "Członek chce usunąć zapisaną spłatę."
+      },
+      "admin_member_add": {
+        "label": "Prośba o dodanie członka",
+        "desc": "Członek chce dodać znajomego do grupy."
+      },
+      "admin_member_invite": {
+        "label": "Prośba o zaproszenie e-mailem",
+        "desc": "Członek chce zaprosić kogoś po adresie e-mail."
+      }
+    }
   }
 }

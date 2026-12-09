@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import admin, auth, expenses, friends, groups, invitations, requests
+from app.api.v1 import account, admin, auth, expenses, friends, groups, invitations, requests
 from app.core.config import settings
 
 app = FastAPI(
@@ -18,6 +18,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router, prefix="/v1")
+app.include_router(account.router, prefix="/v1")
 app.include_router(friends.router, prefix="/v1")
 app.include_router(groups.router, prefix="/v1")
 app.include_router(invitations.router, prefix="/v1")

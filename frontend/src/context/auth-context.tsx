@@ -32,6 +32,13 @@ interface AuthContextValue {
   verifyEmail: (code: string) => Promise<void>;
   resendVerification: () => Promise<void>;
   updateLocale: (locale: string) => Promise<void>;
+  updateName: (name: string) => Promise<void>;
+  /** Podmiana danych zalogowanego użytkownika (np. po zmianie e-maila w Ustawieniach) */
+  replaceUser: (user: User) => void;
+  /** Nowe tokeny + użytkownik (np. po zmianie hasła, która wylogowuje inne urządzenia) */
+  applyAuthResponse: (res: AuthResponse) => void;
+  /** credential = ID token (gotowy przycisk Google), code = kod autoryzacyjny (własny przycisk) */
+  loginWithGoogle: (proof: { credential: string } | { code: string }, locale: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -77,6 +84,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(res.user);
   }, []);
 
+  const loginWithGoogle = useCallback(
+    async (proof: { credential: string } | { code: string }, locale: string) => {
+    const res = await apiFetch<AuthResponse>(
+      "code" in proof ? "/auth/google/code" : "/auth/google",
+      { method: "POST", body: JSON.stringify({ ...proof, locale }) },
+      false
+    );
+    setTokens(res.access_token, res.refresh_token);
+    setUser(res.user);
+    },
+    []
+  );
+
   const register = useCallback(
     async (name: string, email: string, password: string, locale: string) => {
       const res = await apiFetch<AuthResponse>(
@@ -120,6 +140,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const updateName = useCallback(async (name: string) => {
+    setUser(
+      await apiFetch<User>("/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      })
+    );
+  }, []);
+
+  const replaceUser = useCallback((u: User) => setUser(u), []);
+
+  const applyAuthResponse = useCallback((res: AuthResponse) => {
+    setTokens(res.access_token, res.refresh_token);
+    setUser(res.user);
+  }, []);
+
   const logout = useCallback(() => {
     clearTokens();
     setUser(null);
@@ -136,6 +172,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         verifyEmail,
         resendVerification,
         updateLocale,
+        loginWithGoogle,
+        updateName,
+        replaceUser,
+        applyAuthResponse,
       }}>
       {children}
     </AuthContext.Provider>

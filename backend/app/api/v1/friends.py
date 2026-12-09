@@ -14,6 +14,7 @@ from app.schemas.friends import (
     FriendUser,
 )
 from app.services.email_service import frontend_link, send_friend_request_email
+from app.services.notifications import FRIEND_REQUESTS, wants_email
 
 router = APIRouter(prefix="/friends", tags=["Friends"])
 
@@ -21,6 +22,8 @@ router = APIRouter(prefix="/friends", tags=["Friends"])
 def _queue_friend_request_email(
     background_tasks: BackgroundTasks, sender: User, receiver: User
 ) -> None:
+    if not wants_email(receiver, FRIEND_REQUESTS):
+        return  # odbiorca wyłączył te powiadomienia (zaproszenie i tak widać w aplikacji)
     background_tasks.add_task(
         send_friend_request_email,
         receiver.email,

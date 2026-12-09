@@ -24,6 +24,7 @@ from app.models.models import CodePurpose, Expense, Group, GroupMember, GroupRol
 from app.schemas.groups import GroupMemberRoleUpdateRequest, GroupSettingsUpdateRequest
 from app.schemas.admin import (
     AdminEmailRequest,
+    AdminRenameRequest,
     AdminGroupDetail,
     AdminGroupMember,
     AdminUserDetail,
@@ -76,6 +77,7 @@ def _user_item(db: Session, u: User, groups_count: int | None = None) -> AdminUs
         is_blocked=u.is_blocked,
         must_change_password=u.must_change_password,
         is_superadmin=u.is_superadmin,
+        is_deleted=u.deleted_at is not None,
         created_at=u.created_at,
         groups_count=_groups_count(db, u.id) if groups_count is None else groups_count,
     )
@@ -142,6 +144,24 @@ def get_user(user_id: uuid.UUID, admin: User = Depends(get_superadmin), db: Sess
         )
     groups.sort(key=lambda x: x.name.lower())
     return AdminUserDetail(**_user_item(db, user, len(groups)).model_dump(), groups=groups)
+
+
+@router.patch("/users/{user_id}/name", response_model=AdminUserItem)
+def rename_user(
+    user_id: uuid.UUID,
+    payload: AdminRenameRequest,
+    admin: User = Depends(get_superadmin),
+    db: Session = Depends(get_db),
+):
+    """Zmiana nazwy dowolnego konta (np. obraźliwa nazwa). Usuniętego nie ruszamy — to przywróciłoby tożsamość."""
+    user = _get_user(db, user_id)
+    if user.deleted_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "ACCOUNT_DELETED"})
+    old_name = user.name
+    user.name = payload.name
+    db.commit()
+    audit.info("%s RENAME %s %r -> %r", admin.email, user.email, old_name, user.name)
+    return _user_item(db, user)
 
 
 @router.post("/users/{user_id}/block", response_model=AdminUserItem)

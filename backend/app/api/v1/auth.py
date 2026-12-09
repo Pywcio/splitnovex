@@ -23,6 +23,8 @@ from app.models.models import CodePurpose, User, VerificationCode
 from app.schemas.auth import (
     AuthResponse,
     ForgotPasswordRequest,
+    GoogleCodeRequest,
+    GoogleLoginRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
@@ -31,6 +33,14 @@ from app.schemas.auth import (
     UserResponse,
     UserUpdateRequest,
     VerifyEmailRequest,
+)
+from app.services.google_auth import (
+    GoogleIdentity,
+    GoogleTokenError,
+    GoogleUnavailableError,
+    code_flow_enabled,
+    exchange_code_for_identity,
+    verify_google_id_token,
 )
 from app.services.email_service import (
     send_password_change_required_email,
@@ -242,6 +252,8 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
 
     _verify_user_code(db, user.id, CodePurpose.PASSWORD_RESET, payload.code)
     user.password_hash = hash_password(payload.new_password)
+    user.has_password = True
+    user.pending_password_hash = None
     user.is_email_verified = True
     user.must_change_password = False
     # Nowe hasło = wylogowanie wszystkich starych sesji (np. gdy ktoś przejął konto)
@@ -286,6 +298,92 @@ def login(payload: LoginRequest, background_tasks: BackgroundTasks, db: Session 
     if user.must_change_password and not user.is_blocked:
         _send_forced_change_code(db, background_tasks, user)
     ensure_account_usable(user)
+
+    return AuthResponse(
+        access_token=create_access_token(user.id),
+        refresh_token=create_refresh_token(user.id),
+        user=UserResponse.model_validate(user),
+    )
+
+
+@router.get("/google/config")
+def google_config():
+    """Client ID jest publiczny (widać go w kodzie strony) — frontend pobiera go stąd w runtime."""
+    # code_flow = jest też Client Secret → frontend pokazuje własny przycisk zamiast gotowego
+    return {"client_id": settings.GOOGLE_CLIENT_ID or None, "code_flow": code_flow_enabled()}
+
+
+@router.post("/google", response_model=AuthResponse)
+def google_login(payload: GoogleLoginRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Logowanie ID tokenem z gotowego przycisku Google (zapasowo, gdy nie ma Client Secret)."""
+    try:
+        identity = verify_google_id_token(payload.credential)
+    except GoogleTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "GOOGLE_TOKEN_INVALID"})
+    return _login_with_google_identity(identity, payload.locale, background_tasks, db)
+
+
+@router.post("/google/code", response_model=AuthResponse)
+def google_code_login(payload: GoogleCodeRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Logowanie kodem autoryzacyjnym z własnego przycisku (backend wymienia kod w Google)."""
+    try:
+        identity = exchange_code_for_identity(payload.code)
+    except GoogleTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "GOOGLE_CODE_INVALID"})
+    except GoogleUnavailableError:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail={"code": "GOOGLE_UNAVAILABLE"})
+    return _login_with_google_identity(identity, payload.locale, background_tasks, db)
+
+
+def _login_with_google_identity(
+    identity: GoogleIdentity, locale: str, background_tasks: BackgroundTasks, db: Session
+) -> AuthResponse:
+    now = datetime.now(timezone.utc)
+    user = db.scalar(select(User).where(User.google_sub == identity.sub))
+    if user is None:
+        user = db.scalar(select(User).where(User.email == identity.email))
+        if user is not None:
+            # Konto z tym e-mailem już istnieje — łączymy je z Google
+            if not user.is_email_verified:
+                # Ochrona przed „pre-hijackingiem”: ktoś mógł założyć konto na cudzy e-mail
+                # i czekać, aż właściciel zaloguje się przez Google. Unieważniamy jego hasło
+                # i sesje — właściciel może ustawić własne hasło przez „Nie pamiętasz hasła?”.
+                user.password_hash = hash_password(secrets.token_urlsafe(32))
+                user.has_password = False
+                user.tokens_valid_after = now
+                user.is_email_verified = True
+            user.google_sub = identity.sub
+        else:
+            # Nowe konto: e-mail potwierdzony przez Google, hasło losowe (nieznane nikomu)
+            name = identity.name[:100]
+            if len(name) < 2:
+                name = identity.email.split("@")[0][:100].ljust(2, "_")
+            user = User(
+                email=identity.email,
+                name=name,
+                password_hash=hash_password(secrets.token_urlsafe(32)),
+                locale=locale,
+                is_email_verified=True,
+                google_sub=identity.sub,
+                has_password=False,
+            )
+            db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    # Te same zasady co przy haśle: blokada / wymuszona zmiana hasła
+    if user.must_change_password and not user.is_blocked:
+        _send_forced_change_code(db, background_tasks, user)
+    try:
+        ensure_account_usable(user)
+    except HTTPException as exc:
+        if isinstance(exc.detail, dict) and exc.detail.get("code") == "PASSWORD_CHANGE_REQUIRED":
+            # Przy logowaniu kodem frontend nie zna e-maila, a potrzebuje go do formularza zmiany
+            # hasła. Użytkownik właśnie udowodnił przez Google, że to jego konto — można go podać.
+            raise HTTPException(
+                status_code=exc.status_code, detail={"code": "PASSWORD_CHANGE_REQUIRED", "email": user.email}
+            ) from None
+        raise
 
     return AuthResponse(
         access_token=create_access_token(user.id),

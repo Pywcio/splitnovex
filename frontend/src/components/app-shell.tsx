@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, LogOut, Shield, Users, Wallet } from "lucide-react";
+import { Bell, Shield, Users, Wallet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandMark } from "@/components/auth-shell";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { UserMenu } from "@/components/user-menu";
 import { useAuth } from "@/context/auth-context";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/api";
@@ -14,7 +15,7 @@ import { FriendsOverview, InvitationItem } from "@/lib/types";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const tNav = useTranslations("nav");
   const locale = useLocale();
-  const { user, loading, logout, updateLocale } = useAuth();
+  const { user, loading, updateLocale } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -131,22 +132,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <LocaleSwitcher />
             <ThemeToggle />
-            <span className="hidden text-xs text-[var(--text-secondary)] md:inline">
-              {user.email}
-            </span>
-            <button
-              onClick={() => {
-                logout();
-                router.replace("/login");
-              }}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-default)] px-2.5 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-            >
-              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span className="hidden sm:inline">{tNav("logout")}</span>
-            </button>
+            <UserMenu />
           </div>
         </div>
       </header>

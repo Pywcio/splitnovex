@@ -106,7 +106,17 @@ def _sender_domain() -> str:
     return addr.rsplit("@", 1)[-1] if "@" in addr else "localhost"
 
 
+# Prefiks zanonimizowanego adresu usuniętego konta — na taki adres nigdy nic nie wysyłamy
+DELETED_EMAIL_PREFIX = "deleted-"
+
+
+def is_deleted_address(email: str) -> bool:
+    return email.lower().startswith(DELETED_EMAIL_PREFIX)
+
+
 def send_email(to_email: str, subject: str, html_content: str, text_content: str) -> None:
+    if is_deleted_address(to_email):
+        return
     provider = settings.EMAIL_PROVIDER.strip().lower()
 
     if provider == "console":
@@ -476,3 +486,104 @@ def send_group_request_email(
         _render_html(locale, title, p_html, html.escape(reason), button=(label, url)),
         _plain_text(p_text, reason, link=requests_url),
     )
+
+
+# ---------------------------------------------------------------------------
+# Ustawienia konta (zawsze wysyłane — to maile bezpieczeństwa)
+# ---------------------------------------------------------------------------
+
+
+def _send_code_email(to_email: str, locale: str, subject: str, title: str, paragraphs: list[str], reason: str, code: str) -> None:
+    """Wspólny szablon maila z kodem. `paragraphs` to czysty tekst — escapujemy go tutaj."""
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, html.escape(title), [html.escape(p) for p in paragraphs], html.escape(reason), code=code),
+        _plain_text(paragraphs, reason, code=code),
+    )
+
+
+def _send_notice_email(to_email: str, locale: str, subject: str, title: str, paragraphs: list[str], reason: str) -> None:
+    send_email(
+        to_email,
+        subject,
+        _render_html(locale, html.escape(title), [html.escape(p) for p in paragraphs], html.escape(reason)),
+        _plain_text(paragraphs, reason),
+    )
+
+
+def send_email_change_code_email(to_email: str, name: str, code: str, locale: str = "pl") -> None:
+    """Kod na NOWY adres — potwierdza, że użytkownik ma do niego dostęp."""
+    if locale == "en":
+        _send_code_email(
+            to_email, locale, "Confirm your new SplitNoVEX email address", "Confirm your new email address",
+            [f"Hi {name},", "you asked to change the email address of your SplitNoVEX account to this one. Enter the code below in the app to confirm. The code is valid for 15 minutes."],
+            "If you didn't request this change, ignore this email — nothing will change.", code,
+        )
+    else:
+        _send_code_email(
+            to_email, locale, "Potwierdź nowy adres e-mail w SplitNoVEX", "Potwierdź nowy adres e-mail",
+            [f"Cześć {name},", "poprosiłeś(-aś) o zmianę adresu e-mail konta SplitNoVEX na ten adres. Wpisz poniższy kod w aplikacji, aby to potwierdzić. Kod jest ważny przez 15 minut."],
+            "Jeśli to nie Ty, zignoruj tę wiadomość — nic się nie zmieni.", code,
+        )
+
+
+def send_email_changed_notice_email(to_email: str, name: str, new_email: str, locale: str = "pl") -> None:
+    """Informacja na STARY adres — gdyby zmiany dokonał ktoś inny, właściciel się dowie."""
+    if locale == "en":
+        _send_notice_email(
+            to_email, locale, "Your SplitNoVEX email address was changed", "Email address changed",
+            [f"Hi {name},", f"the email address of your SplitNoVEX account was changed to {new_email}. From now on, sign in and receive messages at the new address."],
+            "If you didn't make this change, contact the SplitNoVEX administrator right away.",
+        )
+    else:
+        _send_notice_email(
+            to_email, locale, "Adres e-mail w SplitNoVEX został zmieniony", "Adres e-mail został zmieniony",
+            [f"Cześć {name},", f"adres e-mail Twojego konta SplitNoVEX został zmieniony na {new_email}. Od teraz logujesz się i dostajesz wiadomości na nowy adres."],
+            "Jeśli to nie Ty zmieniłeś(-aś) adres, natychmiast skontaktuj się z administratorem SplitNoVEX.",
+        )
+
+
+def send_password_change_code_email(to_email: str, name: str, code: str, locale: str = "pl") -> None:
+    if locale == "en":
+        _send_code_email(
+            to_email, locale, "Confirm your SplitNoVEX password change", "Confirm password change",
+            [f"Hi {name},", "you asked to change your SplitNoVEX password in the settings. Enter the code below in the app to confirm. After the change you'll be signed out on your other devices. The code is valid for 15 minutes."],
+            "If you didn't request this, ignore this email — your password stays unchanged — and consider changing it, since someone may be using your session.", code,
+        )
+    else:
+        _send_code_email(
+            to_email, locale, "Potwierdź zmianę hasła w SplitNoVEX", "Potwierdź zmianę hasła",
+            [f"Cześć {name},", "poprosiłeś(-aś) w ustawieniach o zmianę hasła do konta SplitNoVEX. Wpisz poniższy kod w aplikacji, aby ją potwierdzić. Po zmianie zostaniesz wylogowany(-a) na pozostałych urządzeniach. Kod jest ważny przez 15 minut."],
+            "Jeśli to nie Ty, zignoruj tę wiadomość — hasło pozostanie bez zmian — i rozważ jego zmianę, bo ktoś może korzystać z Twojej sesji.", code,
+        )
+
+
+def send_account_delete_code_email(to_email: str, name: str, code: str, locale: str = "pl") -> None:
+    if locale == "en":
+        _send_code_email(
+            to_email, locale, "Confirm deleting your SplitNoVEX account", "Confirm account deletion",
+            [f"Hi {name},", "you asked to permanently delete your SplitNoVEX account. Enter the code below in the app to confirm. This cannot be undone. The code is valid for 15 minutes."],
+            "If you didn't request this, ignore this email — your account stays as it is.", code,
+        )
+    else:
+        _send_code_email(
+            to_email, locale, "Potwierdź usunięcie konta SplitNoVEX", "Potwierdź usunięcie konta",
+            [f"Cześć {name},", "poprosiłeś(-aś) o trwałe usunięcie konta SplitNoVEX. Wpisz poniższy kod w aplikacji, aby to potwierdzić. Tej operacji nie da się cofnąć. Kod jest ważny przez 15 minut."],
+            "Jeśli to nie Ty, zignoruj tę wiadomość — konto pozostanie bez zmian.", code,
+        )
+
+
+def send_account_deleted_email(to_email: str, name: str, locale: str = "pl") -> None:
+    if locale == "en":
+        _send_notice_email(
+            to_email, locale, "Your SplitNoVEX account has been deleted", "Account deleted",
+            [f"Hi {name},", "your SplitNoVEX account has been permanently deleted. Your personal data was removed; in groups' history you now appear as \"Deleted account\", so other members' balances stay correct."],
+            "This is the last message you'll receive from SplitNoVEX.",
+        )
+    else:
+        _send_notice_email(
+            to_email, locale, "Twoje konto SplitNoVEX zostało usunięte", "Konto usunięte",
+            [f"Cześć {name},", "Twoje konto SplitNoVEX zostało trwale usunięte. Dane osobowe zostały skasowane, a w historii grup widniejesz teraz jako „Usunięte konto”, dzięki czemu salda pozostałych osób się zgadzają."],
+            "To ostatnia wiadomość, jaką otrzymasz od SplitNoVEX.",
+        )

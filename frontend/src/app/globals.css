@@ -72,3 +72,12 @@ body {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Przycisk Google jest w <iframe>. Gdy strona ma color-scheme: dark, a dokument w ramce
+ * jest jasny, przeglądarka maluje pod ramką nieprzezroczyste białe tło (biała obwódka).
+ * Ustawienie ramce tego samego schematu co jej dokument przywraca przezroczystość.
+ */
+.gsi-button iframe {
+  color-scheme: light;
+}

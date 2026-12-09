@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Ban, ChevronRight, KeyRound, Mail, Search, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Unlock } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronRight, KeyRound, Mail, Pencil, Search, ShieldCheck, ShieldMinus, ShieldPlus, Trash2, Unlock, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Toggle } from "@/components/toggle";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -26,6 +26,7 @@ function StatusBadges({ u }: { u: AdminUserItem }) {
   );
   return (
     <span className="inline-flex flex-wrap gap-1">
+      {u.is_deleted && badge("border-[var(--border-default)] text-[var(--text-muted)]", t("badgeDeleted"))}
       {u.is_superadmin && badge("border-[var(--border-strong)] text-[var(--text-primary)]", t("badgeSuperadmin"))}
       {u.is_blocked && badge("border-[var(--negative-border)] text-[var(--negative)]", t("badgeBlocked"))}
       {u.must_change_password && badge("border-[var(--warning-border)] text-[var(--warning)]", t("badgePasswordChange"))}
@@ -40,6 +41,8 @@ function errorText(t: ReturnType<typeof useTranslations>, err: unknown): string 
     if (err.code === "BALANCE_NOT_SETTLED") return t("errBalance");
     if (err.code === "LAST_MEMBER") return t("errLastMember");
     if (err.code === "LAST_ADMIN") return t("errLastAdmin");
+    if (err.code === "ACCOUNT_DELETED") return t("errAccountDeleted");
+    if (err.status === 422) return t("errNameInvalid");
   }
   return t("errGeneric");
 }
@@ -160,6 +163,8 @@ export function AdminUserView({
   const [mailOpen, setMailOpen] = useState(false);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
 
   const load = useCallback(async () => {
     setUser(await apiFetch<AdminUserDetail>(`/admin/users/${userId}`));
@@ -177,6 +182,27 @@ export function AdminUserView({
       await apiFetch(`/admin/users/${userId}/${path}`, { method: "POST" });
       await load();
       setMsg({ type: "ok", text: t(okKey) });
+    } catch (err) {
+      setMsg({ type: "err", text: errorText(t, err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveName(e: React.FormEvent) {
+    e.preventDefault();
+    const name = nameDraft.trim().replace(/\s+/g, " ");
+    if (!user || name === user.name) {
+      setEditingName(false);
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      await apiFetch(`/admin/users/${userId}/name`, { method: "PATCH", body: JSON.stringify({ name }) });
+      await load();
+      setEditingName(false);
+      setMsg({ type: "ok", text: t("okRenamed") });
     } catch (err) {
       setMsg({ type: "err", text: errorText(t, err) });
     } finally {
@@ -229,11 +255,63 @@ export function AdminUserView({
         <>
           <section className={`${card} p-4`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
-                  {user.name} <StatusBadges u={user} />
-                </h2>
-                <p className="text-xs text-[var(--text-secondary)]">{user.email}</p>
+              <div className="min-w-0 flex-1">
+                {editingName ? (
+                  <form onSubmit={saveName} className="flex max-w-md items-center gap-1.5">
+                    <input
+                      autoFocus
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      value={nameDraft}
+                      aria-label={t("nameLabel")}
+                      onChange={(e) => setNameDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setEditingName(false);
+                      }}
+                      className={`${input} h-9 text-sm font-semibold`}
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy || nameDraft.trim().length < 2}
+                      title={t("save")}
+                      aria-label={t("save")}
+                      className={`${btn} h-9 shrink-0`}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingName(false)}
+                      title={t("cancel")}
+                      aria-label={t("cancel")}
+                      className={`${btn} h-9 shrink-0`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </form>
+                ) : (
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
+                    {user.name}
+                    {!user.is_deleted && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNameDraft(user.name);
+                          setEditingName(true);
+                          setMsg(null);
+                        }}
+                        title={t("rename")}
+                        aria-label={t("rename")}
+                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <StatusBadges u={user} />
+                  </h2>
+                )}
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{user.email}</p>
               </div>
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-3 text-[11px] sm:grid-cols-4">
