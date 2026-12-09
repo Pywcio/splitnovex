@@ -21,9 +21,10 @@ from app.api.deps import get_superadmin, require_admin_gateway
 from app.api.v1.auth import _create_verification_code
 from app.api.v1.groups import _require_settled
 from app.core.database import get_db
-from app.models.models import CodePurpose, Expense, Group, GroupMember, GroupRole, User
+from app.models.models import CodePurpose, Expense, Group, GroupMember, GroupRole, LoginEvent, User
 from app.schemas.groups import GroupMemberRoleUpdateRequest, GroupSettingsUpdateRequest
 from app.schemas.admin import (
+    AdminLoginEvent,
     AdminEmailRequest,
     AdminRenameRequest,
     AdminGroupDetail,
@@ -151,7 +152,16 @@ def get_user(user_id: uuid.UUID, admin: User = Depends(get_superadmin), db: Sess
             )
         )
     groups.sort(key=lambda x: x.name.lower())
-    return AdminUserDetail(**_user_item(db, user, len(groups)).model_dump(), groups=groups)
+    events = db.scalars(
+        select(LoginEvent).where(LoginEvent.user_id == user.id).order_by(LoginEvent.created_at.desc()).limit(100)
+    ).all()
+    return AdminUserDetail(
+        **_user_item(db, user, len(groups)).model_dump(),
+        groups=groups,
+        login_events=[
+            AdminLoginEvent(event=e.event, ip=e.ip, user_agent=e.user_agent, created_at=e.created_at) for e in events
+        ],
+    )
 
 
 @router.get("/users/{user_id}/export")

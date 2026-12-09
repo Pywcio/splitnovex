@@ -25,6 +25,7 @@ from app.models.models import (
     GroupMember,
     GroupRequest,
     Invitation,
+    LoginEvent,
     RefundRequest,
     Settlement,
     User,
@@ -161,7 +162,7 @@ def build_user_export(db: Session, user: User, exported_by: str) -> dict:
                 "Kwoty są w groszach (najmniejszej jednostce waluty grupy).",
                 "Daty w UTC (ISO 8601).",
                 "Pominięto hashe haseł i kodów oraz tokeny zaproszeń.",
-                "Aplikacja nie zapisuje adresów IP w bazie danych.",
+                "Historia logowań (IP, przeglądarka) jest przechowywana 90 dni — starsze wpisy są usuwane.",
                 "Po usunięciu konta dane osobowe są anonimizowane — eksport zawiera wtedy tylko to, co zostało.",
             ],
         },
@@ -179,4 +180,8 @@ def build_user_export(db: Session, user: User, exported_by: str) -> dict:
         "group_requests": group_requests,
         "refund_requests": refund_requests,
         "verification_codes": codes,
+        "login_events": [
+            _row(e)
+            for e in db.scalars(select(LoginEvent).where(LoginEvent.user_id == uid).order_by(LoginEvent.created_at)).all()
+        ],
     }

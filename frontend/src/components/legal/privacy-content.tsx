@@ -68,6 +68,11 @@ export function PrivacyPl({ info }: { info: LegalInfo }) {
             spoza serwisu, podajesz nam jego adres e-mail — wysyłamy na niego jedno zaproszenie.
           </li>
           <li>
+            <B>Historia logowań:</B> przy rejestracji i każdej próbie logowania na Twoje konto zapisujemy datę
+            i godzinę, adres IP, informację o przeglądarce i systemie (User-Agent) oraz wynik (udane, błędne
+            hasło, odmowa).
+          </li>
+          <li>
             <B>Dane techniczne:</B> adres IP, data i godzina, adres strony i odpowiedź serwera — zapisywane
             w logach serwera w celach bezpieczeństwa.
           </li>
@@ -90,8 +95,8 @@ export function PrivacyPl({ info }: { info: LegalInfo }) {
             zaproszenia, nie dostaniesz kolejnych wiadomości z tego powodu.
           </li>
           <li>
-            <B>Bezpieczeństwo serwisu</B> (logi, ochrona przed nadużyciami, blokowanie kont łamiących
-            Regulamin) — art. 6 ust. 1 lit. f RODO.
+            <B>Bezpieczeństwo serwisu</B> (logi, historia logowań, ochrona kont przed przejęciem, wykrywanie
+            nadużyć, blokowanie kont łamiących Regulamin) — art. 6 ust. 1 lit. f RODO.
           </li>
           <li>
             <B>Obsługa reklamacji i ewentualnych roszczeń</B> — art. 6 ust. 1 lit. f RODO.
@@ -127,7 +132,10 @@ export function PrivacyPl({ info }: { info: LegalInfo }) {
               .
             </li>
           )}
-          <li>Organy państwowe — wyłącznie gdy wymaga tego prawo.</li>
+          <li>
+            Organy państwowe (np. policja, prokuratura, sąd) — wyłącznie na ich żądanie złożone na podstawie
+            przepisów prawa (art. 6 ust. 1 lit. c RODO).
+          </li>
         </UL>
         <p>Nie sprzedajemy danych, nie wyświetlamy reklam i nie używamy narzędzi analitycznych.</p>
       </Section>
@@ -157,6 +165,10 @@ export function PrivacyPl({ info }: { info: LegalInfo }) {
           </li>
           <li>
             <B>Zaproszenia</B> — do przyjęcia, odrzucenia lub usunięcia grupy.
+          </li>
+          <li>
+            <B>Historia logowań</B> — 90 dni od zdarzenia, potem jest automatycznie usuwana. Dotyczy to także
+            konta usuniętego w tym czasie — po to, by dało się wyjaśnić ewentualne nadużycia.
           </li>
           <li>
             <B>Logi serwera</B> — krótko; pliki logów mają stały limit rozmiaru i są automatycznie nadpisywane.
@@ -271,6 +283,11 @@ export function PrivacyEn({ info }: { info: LegalInfo }) {
             someone who is not a user, you give us their e-mail address — we send them a single invitation.
           </li>
           <li>
+            <B>Sign-in history:</B> at registration and on every sign-in attempt to your account we record the date
+            and time, IP address, browser and operating system information (User-Agent) and the result
+            (successful, wrong password, denied).
+          </li>
+          <li>
             <B>Technical data:</B> IP address, date and time, requested page and server response — stored in
             server logs for security purposes.
           </li>
@@ -293,7 +310,8 @@ export function PrivacyEn({ info }: { info: LegalInfo }) {
             messages because of it.
           </li>
           <li>
-            <B>Security</B> (logs, abuse prevention, blocking accounts that break the Terms) — Art. 6(1)(f) GDPR.
+            <B>Security</B> (logs, sign-in history, protecting accounts from takeover, abuse detection, blocking
+            accounts that break the Terms) — Art. 6(1)(f) GDPR.
           </li>
           <li>
             <B>Handling complaints and possible claims</B> — Art. 6(1)(f) GDPR.
@@ -328,7 +346,10 @@ export function PrivacyEn({ info }: { info: LegalInfo }) {
               .
             </li>
           )}
-          <li>Public authorities — only where required by law.</li>
+          <li>
+            Public authorities (e.g. police, prosecutors, courts) — only upon their request made under applicable
+            law (Art. 6(1)(c) GDPR).
+          </li>
         </UL>
         <p>We don&apos;t sell data, show ads or use analytics tools.</p>
       </Section>
@@ -358,6 +379,10 @@ export function PrivacyEn({ info }: { info: LegalInfo }) {
           </li>
           <li>
             <B>Invitations</B> — until accepted, declined or the group is deleted.
+          </li>
+          <li>
+            <B>Sign-in history</B> — 90 days from the event, then deleted automatically. This also applies to an
+            account deleted in that period, so that possible abuse can be investigated.
           </li>
           <li>
             <B>Server logs</B> — briefly; log files have a fixed size limit and are overwritten automatically.

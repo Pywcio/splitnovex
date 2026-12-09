@@ -210,7 +210,16 @@ export interface AdminUserList {
   items: AdminUserItem[];
 }
 
+export interface AdminLoginEvent {
+  event: string;
+  ip: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
 export interface AdminUserDetail extends AdminUserItem {
+  /** Ostatnie logowania (najnowsze pierwsze), przechowywane 90 dni */
+  login_events?: AdminLoginEvent[];
   groups: {
     id: string;
     name: string;

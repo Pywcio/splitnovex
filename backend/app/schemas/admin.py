@@ -36,8 +36,17 @@ class AdminUserGroup(BaseModel):
     balance: int  # saldo tej osoby w grupie, w groszach
 
 
+class AdminLoginEvent(BaseModel):
+    event: str
+    ip: str | None
+    user_agent: str | None
+    created_at: datetime
+
+
 class AdminUserDetail(AdminUserItem):
     groups: list[AdminUserGroup]
+    # Ostatnie logowania (najnowsze pierwsze); starsze niż 90 dni są usuwane
+    login_events: list[AdminLoginEvent] = []
 
 
 class AdminGroupMember(BaseModel):

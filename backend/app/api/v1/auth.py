@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.models import CodePurpose, User, VerificationCode
+from app.services.login_log import record_login
 from app.schemas.auth import (
     AuthResponse,
     ForgotPasswordRequest,
@@ -130,6 +131,7 @@ def _verify_user_code(
 def register(
     payload: RegisterRequest,
     background_tasks: BackgroundTasks,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     if not payload.accept_terms:
@@ -156,6 +158,7 @@ def register(
 
     raw_code = _create_verification_code(db, user.id, CodePurpose.EMAIL_VERIFY)
     db.commit()
+    record_login(db, request, user, "REGISTER")
     db.refresh(user)
 
     background_tasks.add_task(
@@ -287,11 +290,15 @@ def _send_forced_change_code(db: Session, background_tasks: BackgroundTasks, use
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def login(
+    payload: LoginRequest, background_tasks: BackgroundTasks, request: Request, db: Session = Depends(get_db)
+):
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
 
     if not user or not verify_password(payload.password, user.password_hash):
+        if user and user.deleted_at is None:
+            record_login(db, request, user, "LOGIN_FAILED")  # nieudana próba na istniejące konto
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -300,7 +307,12 @@ def login(payload: LoginRequest, background_tasks: BackgroundTasks, db: Session 
     # Stan konta zdradzamy dopiero po poprawnym haśle (brak enumeracji kont)
     if user.must_change_password and not user.is_blocked:
         _send_forced_change_code(db, background_tasks, user)
-    ensure_account_usable(user)
+    try:
+        ensure_account_usable(user)
+    except HTTPException:
+        record_login(db, request, user, "LOGIN_DENIED")
+        raise
+    record_login(db, request, user, "LOGIN")
 
     return AuthResponse(
         access_token=create_access_token(user.id),
@@ -317,17 +329,21 @@ def google_config():
 
 
 @router.post("/google", response_model=AuthResponse)
-def google_login(payload: GoogleLoginRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def google_login(
+    payload: GoogleLoginRequest, background_tasks: BackgroundTasks, request: Request, db: Session = Depends(get_db)
+):
     """Logowanie ID tokenem z gotowego przycisku Google (zapasowo, gdy nie ma Client Secret)."""
     try:
         identity = verify_google_id_token(payload.credential)
     except GoogleTokenError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "GOOGLE_TOKEN_INVALID"})
-    return _login_with_google_identity(identity, payload.locale, payload.accept_terms, background_tasks, db)
+    return _login_with_google_identity(identity, payload.locale, payload.accept_terms, background_tasks, request, db)
 
 
 @router.post("/google/code", response_model=AuthResponse)
-def google_code_login(payload: GoogleCodeRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def google_code_login(
+    payload: GoogleCodeRequest, background_tasks: BackgroundTasks, request: Request, db: Session = Depends(get_db)
+):
     """Logowanie kodem autoryzacyjnym z własnego przycisku (backend wymienia kod w Google)."""
     try:
         identity = exchange_code_for_identity(payload.code)
@@ -335,13 +351,19 @@ def google_code_login(payload: GoogleCodeRequest, background_tasks: BackgroundTa
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "GOOGLE_CODE_INVALID"})
     except GoogleUnavailableError:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail={"code": "GOOGLE_UNAVAILABLE"})
-    return _login_with_google_identity(identity, payload.locale, payload.accept_terms, background_tasks, db)
+    return _login_with_google_identity(identity, payload.locale, payload.accept_terms, background_tasks, request, db)
 
 
 def _login_with_google_identity(
-    identity: GoogleIdentity, locale: str, accept_terms: bool, background_tasks: BackgroundTasks, db: Session
+    identity: GoogleIdentity,
+    locale: str,
+    accept_terms: bool,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    db: Session,
 ) -> AuthResponse:
     now = datetime.now(timezone.utc)
+    created = False
     user = db.scalar(select(User).where(User.google_sub == identity.sub))
     if user is None:
         user = db.scalar(select(User).where(User.email == identity.email))
@@ -371,6 +393,7 @@ def _login_with_google_identity(
                 has_password=False,
             )
             db.add(user)
+            created = True
         db.commit()
         db.refresh(user)
 
@@ -386,6 +409,7 @@ def _login_with_google_identity(
     try:
         ensure_account_usable(user)
     except HTTPException as exc:
+        record_login(db, request, user, "LOGIN_DENIED")
         if isinstance(exc.detail, dict) and exc.detail.get("code") == "PASSWORD_CHANGE_REQUIRED":
             # Przy logowaniu kodem frontend nie zna e-maila, a potrzebuje go do formularza zmiany
             # hasła. Użytkownik właśnie udowodnił przez Google, że to jego konto — można go podać.
@@ -393,6 +417,7 @@ def _login_with_google_identity(
                 status_code=exc.status_code, detail={"code": "PASSWORD_CHANGE_REQUIRED", "email": user.email}
             ) from None
         raise
+    record_login(db, request, user, "REGISTER_GOOGLE" if created else "LOGIN_GOOGLE")
 
     return AuthResponse(
         access_token=create_access_token(user.id),

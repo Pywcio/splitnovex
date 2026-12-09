@@ -276,6 +276,24 @@ class RefundRequest(Base):
     recipient: Mapped["User"] = relationship(foreign_keys=[recipient_id])
 
 
+class LoginEvent(Base):
+    """
+    Historia logowań: kiedy, skąd (IP) i z jakiego urządzenia. Do wykrywania nadużyć,
+    ochrony kont i ewentualnych żądań uprawnionych organów. Wpisy starsze niż
+    LOGIN_EVENTS_RETENTION_DAYS są usuwane automatycznie (app/services/login_log.py).
+    """
+
+    __tablename__ = "login_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    # REGISTER, REGISTER_GOOGLE, LOGIN, LOGIN_GOOGLE, LOGIN_FAILED (złe hasło), LOGIN_DENIED (blokada itp.)
+    event: Mapped[str] = mapped_column(String(20), nullable=False)
+    ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
 class VerificationCode(Base):
     __tablename__ = "verification_codes"
 

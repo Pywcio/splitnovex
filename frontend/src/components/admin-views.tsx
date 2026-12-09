@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Toggle } from "@/components/toggle";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
-import { AdminGroupDetail, AdminUserDetail, AdminUserItem, AdminUserList } from "@/lib/types";
+import { AdminGroupDetail, AdminLoginEvent, AdminUserDetail, AdminUserItem, AdminUserList } from "@/lib/types";
 
 const PAGE_SIZE = 50;
 
@@ -469,9 +469,86 @@ export function AdminUserView({
               </div>
             )}
           </section>
+
+          <LoginHistory events={user.login_events ?? []} />
         </>
       )}
     </div>
+  );
+}
+
+/** Krótki opis urządzenia z User-Agenta (pełny w podpowiedzi po najechaniu) */
+function deviceLabel(ua: string | null): string {
+  if (!ua) return "—";
+  const browser =
+    /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" :
+    /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : null;
+  const os =
+    /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" :
+    /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : null;
+  if (!browser && !os) return ua.slice(0, 40);
+  return [browser, os].filter(Boolean).join(" · ");
+}
+
+const LOGIN_EVENT_KEYS = ["REGISTER", "REGISTER_GOOGLE", "LOGIN", "LOGIN_GOOGLE", "LOGIN_FAILED", "LOGIN_DENIED"] as const;
+
+function LoginHistory({ events }: { events: AdminLoginEvent[] }) {
+  const t = useTranslations("admin");
+  const locale = useLocale();
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? events : events.slice(0, 10);
+  return (
+    <section className={card}>
+      <div className="border-b border-[var(--border-default)] px-4 py-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("loginsTitle")}</h3>
+        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{t("loginsHint")}</p>
+      </div>
+      {events.length === 0 ? (
+        <p className="px-4 py-6 text-center text-xs text-[var(--text-secondary)]">{t("loginsEmpty")}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[var(--bg-subtle)] text-[11px] text-[var(--text-muted)]">
+              <tr>
+                <th className="px-4 py-2 font-medium">{t("loginsWhen")}</th>
+                <th className="px-4 py-2 font-medium">{t("loginsEvent")}</th>
+                <th className="px-4 py-2 font-medium">{t("loginsIp")}</th>
+                <th className="px-4 py-2 font-medium">{t("loginsDevice")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-default)]">
+              {shown.map((e, i) => {
+                const bad = e.event === "LOGIN_FAILED" || e.event === "LOGIN_DENIED";
+                const key = (LOGIN_EVENT_KEYS as readonly string[]).includes(e.event) ? `ev_${e.event}` : null;
+                return (
+                  <tr key={i}>
+                    <td className="font-mono-num whitespace-nowrap px-4 py-2 text-[var(--text-secondary)]">
+                      {new Date(e.created_at).toLocaleString(locale)}
+                    </td>
+                    <td className={`whitespace-nowrap px-4 py-2 ${bad ? "text-[var(--negative)]" : "text-[var(--text-primary)]"}`}>
+                      {key ? t(key) : e.event}
+                    </td>
+                    <td className="font-mono-num whitespace-nowrap px-4 py-2 text-[var(--text-primary)] select-all">{e.ip ?? "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-2 text-[var(--text-secondary)]" title={e.user_agent ?? undefined}>
+                      {deviceLabel(e.user_agent)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {events.length > 10 && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="w-full cursor-pointer border-t border-[var(--border-default)] px-4 py-2.5 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          {showAll ? t("loginsLess") : t("loginsMore", { count: events.length })}
+        </button>
+      )}
+    </section>
   );
 }
 
