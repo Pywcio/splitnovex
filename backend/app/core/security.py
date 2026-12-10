@@ -17,6 +17,18 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return password_hasher.verify(plain_password, hashed_password)
 
 
+_dummy_hash: str | None = None
+
+
+def burn_password_check(plain_password: str) -> None:
+    """Liczy hash Argon2 „na pusto”, gdy konta nie ma — żeby czas odpowiedzi logowania
+    nie zdradzał, czy adres e-mail jest zarejestrowany."""
+    global _dummy_hash
+    if _dummy_hash is None:
+        _dummy_hash = password_hasher.hash("splitvex-dummy-password")
+    password_hasher.verify(plain_password, _dummy_hash)
+
+
 def create_token(user_id: uuid.UUID, token_type: str, expires_delta: timedelta) -> str:
     now = datetime.now(timezone.utc)
     payload = {

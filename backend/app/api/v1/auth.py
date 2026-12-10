@@ -17,6 +17,7 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    burn_password_check,
     hash_password,
     verify_password,
 )
@@ -24,6 +25,7 @@ from app.models.models import CodePurpose, User, VerificationCode
 from app.services.login_log import record_login
 from app.schemas.auth import (
     AuthResponse,
+    EmailOnlyRequest,
     ForgotPasswordRequest,
     GoogleCodeRequest,
     GoogleLoginRequest,
@@ -34,6 +36,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserResponse,
     UserUpdateRequest,
+    VerifyEmailCodeRequest,
     VerifyEmailRequest,
 )
 from app.services.google_auth import (
@@ -45,6 +48,7 @@ from app.services.google_auth import (
     verify_google_id_token,
 )
 from app.services.email_service import (
+    send_account_exists_email,
     send_password_change_required_email,
     send_password_reset_email,
     send_verification_code_email,
@@ -128,28 +132,68 @@ def _verify_user_code(
     return record
 
 
-@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(limit_by_ip("register", 5, 3600))])
+def _recent_code(db: Session, user_id: uuid.UUID, purpose: CodePurpose) -> bool:
+    """Czy w ostatnich RESEND_COOLDOWN_SECONDS wysłaliśmy już kod w tym celu."""
+    since = datetime.now(timezone.utc) - timedelta(seconds=RESEND_COOLDOWN_SECONDS)
+    return db.scalar(
+        select(VerificationCode.id).where(
+            VerificationCode.user_id == user_id,
+            VerificationCode.purpose == purpose,
+            VerificationCode.created_at > since,
+        )
+    ) is not None
+
+
+GENERIC_CODE_ERROR = "Invalid email or code"
+
+
+def _check_code_public(db: Session, email: str, user: User | None, purpose: CodePurpose, raw_code: str) -> None:
+    """Sprawdzenie kodu na endpointach bez logowania (reset hasła, potwierdzenie adresu).
+
+    Odpowiedź ma być taka sama dla istniejącego i nieistniejącego adresu, dlatego:
+    - limit prób liczymy na adres e-mail w pamięci (działa też dla adresów spoza bazy)
+      i jest on niższy niż licznik prób w bazie, więc to on zawsze odpowiada pierwszy 429;
+    - wszystkie błędy kodu (brak, wygasły, zły, wyczerpany) mają jeden komunikat.
+    """
+    hit(f"code-{purpose.value}", email, MAX_CODE_ATTEMPTS, CODE_TTL_MINUTES * 60)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=GENERIC_CODE_ERROR)
+    try:
+        _verify_user_code(db, user.id, purpose, raw_code)
+    except HTTPException as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=GENERIC_CODE_ERROR) from e
+
+
+@router.post("/register", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(limit_by_ip("register", 5, 3600))])
 def register(
     payload: RegisterRequest,
     background_tasks: BackgroundTasks,
     request: Request,
     db: Session = Depends(get_db),
 ):
+    """Rejestracja nie zdradza, czy adres jest zajęty (enumeracja kont).
+
+    Odpowiedź jest zawsze ta sama: „sprawdź skrzynkę”. Nowy adres dostaje kod, a zajęty —
+    maila „masz już konto”. Tokenów nie wydajemy: logowanie następuje dopiero po wpisaniu
+    kodu (POST /auth/verify-email-code), czyli po udowodnieniu dostępu do skrzynki.
+    """
     if not payload.accept_terms:
         raise HTTPException(status_code=422, detail={"code": "TERMS_NOT_ACCEPTED"})
     normalized_email = payload.email.strip().lower()
+    hit("register-email", normalized_email, 3, 3600)  # max 3 maile rejestracyjne na adres na godzinę
 
+    # Hash liczymy w obu gałęziach, żeby czas odpowiedzi był podobny
+    password_hash = hash_password(payload.password)
     existing = db.scalar(select(User).where(User.email == normalized_email))
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email is already registered",
-        )
+        if existing.deleted_at is None:
+            background_tasks.add_task(send_account_exists_email, existing.email, existing.name, existing.locale)
+        return {"status": "verification_sent"}
 
     user = User(
         email=normalized_email,
         name=payload.name.strip(),
-        password_hash=hash_password(payload.password),
+        password_hash=password_hash,
         locale=payload.locale,
         is_email_verified=False,
     )
@@ -160,17 +204,43 @@ def register(
     raw_code = _create_verification_code(db, user.id, CodePurpose.EMAIL_VERIFY)
     db.commit()
     record_login(db, request, user, "REGISTER")
-    db.refresh(user)
 
     background_tasks.add_task(
         send_verification_code_email, user.email, user.name, raw_code, user.locale
     )
+    return {"status": "verification_sent"}
 
+
+@router.post("/verify-email-code", response_model=AuthResponse, dependencies=[Depends(limit_by_ip("codes", 30, 900))])
+def verify_email_code(payload: VerifyEmailCodeRequest, request: Request, db: Session = Depends(get_db)):
+    """Kod z maila po rejestracji → adres potwierdzony i od razu zalogowanie."""
+    normalized_email = payload.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    # Już potwierdzony adres traktujemy jak nieistniejący — ta ścieżka służy tylko nowym kontom
+    _check_code_public(db, normalized_email, user if user and not user.is_email_verified else None, CodePurpose.EMAIL_VERIFY, payload.code)
+    user.is_email_verified = True
+    db.commit()
+    ensure_account_usable(user)
+    record_login(db, request, user, "LOGIN")
+    db.refresh(user)
     return AuthResponse(
         access_token=create_access_token(user.id),
         refresh_token=create_refresh_token(user.id),
         user=UserResponse.model_validate(user),
     )
+
+
+@router.post("/resend-verification-code", dependencies=[Depends(limit_by_ip("mail", 10, 3600))])
+def resend_verification_code(payload: EmailOnlyRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Ponowna wysyłka kodu bez logowania. Zawsze 200 — nie zdradza, czy konto istnieje."""
+    normalized_email = payload.email.strip().lower()
+    hit("verify-resend-email", normalized_email, 3, 3600)
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    if user and not user.is_email_verified and user.deleted_at is None and not _recent_code(db, user.id, CodePurpose.EMAIL_VERIFY):
+        raw_code = _create_verification_code(db, user.id, CodePurpose.EMAIL_VERIFY)
+        db.commit()
+        background_tasks.add_task(send_verification_code_email, user.email, user.name, raw_code, user.locale)
+    return {"status": "ok"}
 
 
 @router.post("/verify-email", response_model=UserResponse, dependencies=[Depends(limit_by_ip("codes", 30, 900))])
@@ -237,8 +307,10 @@ def forgot_password(
     hit("reset-email", normalized_email, 3, 3600)  # max 3 maile z kodem na adres na godzinę
     user = db.scalar(select(User).where(User.email == normalized_email))
 
-    # Zawsze zwracamy 200 OK, żeby nie zdradzać, czy dany email istnieje w bazie
-    if user:
+    # Zawsze zwracamy 200 OK, żeby nie zdradzać, czy dany email istnieje w bazie.
+    # Przerwa jak przy ponownej wysyłce kodu: częstsze prośby są po cichu pomijane
+    # (bez zalewania skrzynki i bez „odnawiania” kodu, żeby zgadywać dalej).
+    if user and not _recent_code(db, user.id, CodePurpose.PASSWORD_RESET):
         raw_code = _create_verification_code(db, user.id, CodePurpose.PASSWORD_RESET)
         db.commit()
         background_tasks.add_task(
@@ -252,13 +324,7 @@ def forgot_password(
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid email or code",
-        )
-
-    _verify_user_code(db, user.id, CodePurpose.PASSWORD_RESET, payload.code)
+    _check_code_public(db, normalized_email, user, CodePurpose.PASSWORD_RESET, payload.code)
     user.password_hash = hash_password(payload.new_password)
     user.has_password = True
     user.pending_password_hash = None
@@ -300,6 +366,8 @@ def login(
     hit("login-email", normalized_email, 10, 900)
     user = db.scalar(select(User).where(User.email == normalized_email))
 
+    if user is None:
+        burn_password_check(payload.password)  # ten sam koszt czasu co przy istniejącym koncie
     if not user or not verify_password(payload.password, user.password_hash):
         if user and user.deleted_at is None:
             record_login(db, request, user, "LOGIN_FAILED")  # nieudana próba na istniejące konto

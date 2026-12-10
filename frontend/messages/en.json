@@ -47,6 +47,7 @@
     "resendIn": "Resend in {seconds}s",
     "verifyTitle": "Verify your email",
     "verifySubtitle": "Enter the 6-digit code we sent to {email}.",
+    "verifySubtitlePending": "If {email} doesn't have an account yet, we've sent a 6-digit code there — enter it below. If an account already exists, you'll get an email with a sign-in link.",
     "verifyButton": "Verify",
     "useOtherAccount": "Use another account",
     "forgotTitle": "Reset password",

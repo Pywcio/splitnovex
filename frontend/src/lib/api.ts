@@ -78,6 +78,9 @@ export function clearTokens() {
 /** Zdarzenie przeglądarki: sesja wygasła i nie da się jej odświeżyć */
 export const SESSION_EXPIRED_EVENT = "splitvex:session-expired";
 
+/** E-mail świeżo zarejestrowanego konta, czekającego na kod (sessionStorage, nie URL) */
+export const PENDING_VERIFY_EMAIL_KEY = "splitvex:pending-verify-email";
+
 /** E-mail przekazywany z logowania do formularza wymuszonej zmiany hasła (sessionStorage, nie URL) */
 export const FORCED_CHANGE_EMAIL_KEY = "splitvex_forced_change_email";
 

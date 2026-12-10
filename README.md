@@ -443,5 +443,23 @@ splitnovex/
 - Logowanie Google: weryfikacja podpisu RS256 i `aud` / `iss` / `exp` / `email_verified`; sekret tylko po stronie serwera
 - Panel admina: mTLS + allowlista urządzeń + sekret bramki + lista superadminów + `strict_sni_host`
 - Porty aplikacji tylko na `127.0.0.1`, TLS wyłącznie przez Caddy
+- Limity prób na logowanie, kody i maile (szczegóły niżej)
+
+### Poprawki z przeglądu bezpieczeństwa (grudzień 2026)
+
+| # | Problem | Ryzyko | Poprawka |
+|---|---|---|---|
+| 1 | **Logowanie bez limitu prób.** `/auth/login` zapisywał nieudane próby, ale ich nie blokował. | Zgadywanie hasła jednego konta bez końca albo sprawdzanie wyciekniętych haseł na wielu kontach. | Limit na IP (30 prób / 15 min) **i** na adres e-mail (10 prób / 15 min). Limit na adres działa także wtedy, gdy atakujący zmienia IP. Po przekroczeniu `429` z nagłówkiem `Retry-After`, a frontend pokazuje, za ile minut spróbować ponownie. |
+| 2 | **„Nie pamiętasz hasła?” bez przerwy między mailami.** Każde wywołanie `/auth/forgot-password` od razu wysyłało nowy kod. | Zalewanie cudzej skrzynki mailami. Obejście limitu 5 prób na kod: prosić o nowy kod i zgadywać dalej (6 cyfr). | Przerwa 60 s między kodami (ta sama `RESEND_COOLDOWN_SECONDS` co przy innych kodach). Częstsze prośby są **po cichu pomijane**, a odpowiedź to nadal `200`, więc nie zdradza, czy konto istnieje. Do tego max 3 maile na adres na godzinę i limit prób kodu liczony **na adres e-mail**, a nie na kod: nowy kod nie daje nowych prób. W efekcie zgadywanie to najwyżej ~20 prób na godzinę na milion możliwości. |
+| 3a | **Enumeracja kont przy rejestracji.** `/auth/register` odpowiadał wprost: „Email is already registered”. | Każdy mógł sprawdzić, czy dana osoba ma konto. | Rejestracja **zawsze** odpowiada tak samo (`202`, „sprawdź skrzynkę”) i nie wydaje tokenów. Nowy adres dostaje kod, a zajęty dostaje maila „masz już konto” z linkiem do logowania i resetu hasła. Logowanie następuje dopiero po wpisaniu kodu (`/auth/verify-email-code`), czyli po udowodnieniu dostępu do skrzynki. Hash hasła jest liczony w obu przypadkach, żeby czas odpowiedzi był podobny. |
+| 3b | **Enumeracja kont przez czas logowania.** Dla nieistniejącego konta kod pomijał sprawdzanie hasła (Argon2), więc odpowiedź przychodziła wyraźnie szybciej. | Rozpoznawanie istniejących kont po czasie odpowiedzi. | Dla nieistniejącego konta liczony jest hash na pusto (`burn_password_check`), więc koszt czasu jest taki sam. Pomiar po poprawce: mediana 136 ms (konto istnieje) i 142 ms (konto nie istnieje). |
+
+Przy okazji ujednolicone zostały też odpowiedzi endpointów z kodem bez logowania (`/auth/reset-password`, `/auth/verify-email-code`, `/auth/resend-verification-code`). Zły, wygasły i wyczerpany kod oraz nieznany adres dają **ten sam** komunikat i ten sam moment blokady `429`, więc i tędy nie da się sprawdzić, czy konto istnieje.
+
+Każdą poprawkę sprawdzają testy automatyczne: `backend/tests/test_rate_limit.py` i `backend/tests/test_auth_hardening.py`. Uruchamia się je przez `backend/scripts/test.sh` na osobnej, tymczasowej bazie.
+
+**Znane ograniczenia:**
+- Liczniki limitów są w pamięci procesu (jeden proces uvicorn). Restart backendu je zeruje, a przy kilku procesach trzeba je przenieść do Redisa lub Postgresa.
+- Zmiana adresu e-mail w Ustawieniach nadal informuje, że nowy adres jest zajęty. Wymaga to zalogowania i potwierdzonego konta, więc ryzyko masowej enumeracji jest małe.
 
 Znalazłeś podatność? Napisz na adres z [Polityki prywatności](https://splitnovex.pywcio.com/privacy) zamiast zakładać publiczne issue.

@@ -47,6 +47,7 @@
     "resendIn": "Wyślij ponownie za {seconds} s",
     "verifyTitle": "Potwierdź adres e-mail",
     "verifySubtitle": "Wpisz 6-cyfrowy kod, który wysłaliśmy na {email}.",
+    "verifySubtitlePending": "Jeśli na adres {email} nie ma jeszcze konta, wysłaliśmy tam 6-cyfrowy kod — wpisz go poniżej. Jeśli konto już istnieje, dostaniesz maila z linkiem do logowania.",
     "verifyButton": "Potwierdź",
     "useOtherAccount": "Użyj innego konta",
     "forgotTitle": "Przywracanie hasła",

@@ -27,7 +27,7 @@ def test_register_limited_per_ip(client):
             json={"email": f"r{i}-rl@example.com", "name": "Reg", "password": "Haslo123!xyz", "locale": "pl", "accept_terms": True},
         ).status_code
 
-    assert [reg(i) for i in range(5)] == [201] * 5
+    assert [reg(i) for i in range(5)] == [202] * 5
     assert reg(99) == 429
 
 

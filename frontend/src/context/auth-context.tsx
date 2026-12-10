@@ -32,6 +32,9 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
   verifyEmail: (code: string) => Promise<void>;
   resendVerification: () => Promise<void>;
+  /** Kod z maila po rejestracji (bez logowania) — po sukcesie użytkownik jest zalogowany */
+  verifyEmailCode: (email: string, code: string) => Promise<void>;
+  resendVerificationCode: (email: string) => Promise<void>;
   updateLocale: (locale: string) => Promise<void>;
   updateName: (name: string) => Promise<void>;
   /** Podmiana danych zalogowanego użytkownika (np. po zmianie e-maila w Ustawieniach) */
@@ -105,7 +108,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(
     async (name: string, email: string, password: string, locale: string, acceptTerms: boolean) => {
-      const res = await apiFetch<AuthResponse>(
+      // Odpowiedź jest zawsze ta sama („sprawdź skrzynkę”) — nie zdradza, czy adres jest zajęty.
+      // Logowanie następuje dopiero po wpisaniu kodu z maila (verifyEmailCode).
+      await apiFetch<{ status: string }>(
         "/auth/register",
         {
           method: "POST",
@@ -113,8 +118,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
         false
       );
-      setTokens(res.access_token, res.refresh_token);
-      setUser(res.user);
     },
     []
   );
@@ -135,6 +138,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await apiFetch<{ status: string }>("/auth/resend-verification", {
       method: "POST",
     });
+  }, []);
+
+  const verifyEmailCode = useCallback(async (email: string, code: string) => {
+    const res = await apiFetch<AuthResponse>(
+      "/auth/verify-email-code",
+      { method: "POST", body: JSON.stringify({ email, code }) },
+      false
+    );
+    setTokens(res.access_token, res.refresh_token);
+    setUser(res.user);
+  }, []);
+
+  const resendVerificationCode = useCallback(async (email: string) => {
+    await apiFetch<{ status: string }>(
+      "/auth/resend-verification-code",
+      { method: "POST", body: JSON.stringify({ email }) },
+      false
+    );
   }, []);
 
   const updateLocale = useCallback(async (locale: string) => {
@@ -177,6 +198,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUser,
         verifyEmail,
         resendVerification,
+        verifyEmailCode,
+        resendVerificationCode,
         updateLocale,
         loginWithGoogle,
         updateName,

@@ -6,13 +6,21 @@ import { AuthShell } from "@/components/auth-shell";
 import { OtpInput } from "@/components/otp-input";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "@/i18n/navigation";
-import { ApiError } from "@/lib/api";
+import { ApiError, PENDING_VERIFY_EMAIL_KEY } from "@/lib/api";
 
 const RESEND_COOLDOWN = 60;
 
 export default function VerifyEmailPage() {
   const t = useTranslations("auth");
-  const { user, loading, verifyEmail, resendVerification, logout } = useAuth();
+  const { user, loading, verifyEmail, resendVerification, verifyEmailCode, resendVerificationCode, logout } = useAuth();
+  // Po rejestracji nie ma jeszcze sesji — znamy tylko adres, na który poszedł kod
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [pendingChecked, setPendingChecked] = useState(false);
+  useEffect(() => {
+    setPendingEmail(sessionStorage.getItem(PENDING_VERIFY_EMAIL_KEY));
+    setPendingChecked(true);
+  }, []);
+  const pendingMode = !user && !!pendingEmail;
   const router = useRouter();
 
   const [code, setCode] = useState("");
@@ -22,12 +30,12 @@ export default function VerifyEmailPage() {
   // Kod został wysłany przy rejestracji, więc zaczynamy z aktywnym odliczaniem
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
 
-  // Niezalogowany -> login, już zweryfikowany -> aplikacja
+  // Bez sesji i bez świeżej rejestracji -> login, już zweryfikowany -> aplikacja
   useEffect(() => {
-    if (loading) return;
-    if (!user) router.replace("/login");
-    else if (user.is_email_verified) router.replace("/");
-  }, [loading, user, router]);
+    if (loading || !pendingChecked) return;
+    if (!user && !pendingEmail) router.replace("/login");
+    else if (user?.is_email_verified) router.replace("/");
+  }, [loading, pendingChecked, pendingEmail, user, router]);
 
   // Odliczanie: co sekundę zmniejszamy licznik, aż dojdzie do zera
   useEffect(() => {
@@ -42,7 +50,12 @@ export default function VerifyEmailPage() {
     setInfo(null);
     setSubmitting(true);
     try {
-      await verifyEmail(value);
+      if (pendingMode && pendingEmail) {
+        await verifyEmailCode(pendingEmail, value);
+        sessionStorage.removeItem(PENDING_VERIFY_EMAIL_KEY);
+      } else {
+        await verifyEmail(value);
+      }
       router.replace("/");
     } catch (err) {
       setCode("");
@@ -62,7 +75,8 @@ export default function VerifyEmailPage() {
     setError(null);
     setInfo(null);
     try {
-      await resendVerification();
+      if (pendingMode && pendingEmail) await resendVerificationCode(pendingEmail);
+      else await resendVerification();
       setInfo(t("codeResent"));
       setCode("");
     } catch (err) {
@@ -74,7 +88,7 @@ export default function VerifyEmailPage() {
     }
   }
 
-  if (loading || !user || user.is_email_verified) {
+  if (loading || !pendingChecked || (!user && !pendingEmail) || user?.is_email_verified) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
         <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--text-primary)]" />
@@ -90,7 +104,9 @@ export default function VerifyEmailPage() {
             {t("verifyTitle")}
           </h2>
           <p className="text-sm text-[var(--text-secondary)]">
-            {t("verifySubtitle", { email: user.email })}
+            {pendingMode
+              ? t("verifySubtitlePending", { email: pendingEmail ?? "" })
+              : t("verifySubtitle", { email: user?.email ?? "" })}
           </p>
         </div>
 
@@ -143,6 +159,7 @@ export default function VerifyEmailPage() {
           <button
             type="button"
             onClick={() => {
+              sessionStorage.removeItem(PENDING_VERIFY_EMAIL_KEY);
               logout();
               router.replace("/login");
             }}

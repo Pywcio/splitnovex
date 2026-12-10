@@ -31,6 +31,16 @@ class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
 
+class VerifyEmailCodeRequest(BaseModel):
+    """Potwierdzenie adresu po rejestracji — bez logowania (rejestracja nie wydaje już tokenów)."""
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class EmailOnlyRequest(BaseModel):
+    email: EmailStr
+
+
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
     code: str = Field(pattern=r"^\d{6}$")

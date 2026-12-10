@@ -544,6 +544,27 @@ def send_email_changed_notice_email(to_email: str, name: str, new_email: str, lo
         )
 
 
+def send_account_exists_email(to_email: str, name: str, locale: str = "pl") -> None:
+    """Ktoś próbował założyć konto na zajęty adres. Strona rejestracji odpowiada wtedy
+    tak samo jak przy nowym koncie (brak enumeracji kont) — prawdziwą informację
+    dostaje tylko właściciel skrzynki."""
+    login, forgot = frontend_link("/login", locale), frontend_link("/forgot-password", locale)
+    if locale == "en":
+        _send_notice_email(
+            to_email, locale, "You already have a SplitNoVEX account", "You already have an account",
+            [f"Hi {name},", "someone (probably you) tried to create a SplitNoVEX account with this email address, but an account already exists. No new account was created.",
+             f"Sign in: {login}", f"Forgot your password? Reset it here: {forgot}"],
+            "If it wasn't you, you can ignore this email — your account hasn't changed.",
+        )
+    else:
+        _send_notice_email(
+            to_email, locale, "Masz już konto w SplitNoVEX", "Masz już konto",
+            [f"Cześć {name},", "ktoś (prawdopodobnie Ty) próbował założyć konto SplitNoVEX na ten adres e-mail, ale konto już istnieje. Nowe konto nie zostało utworzone.",
+             f"Zaloguj się: {login}", f"Nie pamiętasz hasła? Zresetuj je tutaj: {forgot}"],
+            "Jeśli to nie Ty, zignoruj tę wiadomość — Twoje konto się nie zmieniło.",
+        )
+
+
 def send_password_change_code_email(to_email: str, name: str, code: str, locale: str = "pl") -> None:
     if locale == "en":
         _send_code_email(
